@@ -47,8 +47,9 @@
                 }
                 else
                 {
-                    <div class="beta-step-line"><span class="beta-num">1</span> Abre <strong>Apple TestFlight</strong> (la app oficial de Apple para probar aplicaciones Beta en iPhone).</div>
-                    <div class="beta-step-line"><span class="beta-num">2</span> Instala <em>Senderismo con Amigos</em> desde TestFlight y regístrate con tu correo.</div>
+                    <div class="beta-step-line"><span class="beta-num">1</span> Instala <strong>Apple TestFlight</strong> en tu iPhone usando el botón inferior (es la app oficial de Apple para pruebas).</div>
+                    <div class="beta-step-line"><span class="beta-num">2</span> <strong>Una vez instalada, envíanos el correo de tu iPhone (Apple ID)</strong> por correo o WhatsApp para registrarte en la lista de testers.</div>
+                    <div class="beta-step-line"><span class="beta-num">3</span> Recibirás tu invitación en TestFlight para instalar <em>Senderismo con Amigos</em> y comenzar a probarla.</div>
                 }
             </div>
 
@@ -66,7 +67,14 @@
             <!-- Canales directos para enviar comentarios -->
             <div class="beta-contact-section">
                 <div class="beta-contact-heading">
-                    📩 Envíanos tus comentarios, sugerencias o reportes <span class="beta-contact-tip">(incluye el correo con el que te registraste en la app)</span>:
+                    @if (EsAndroid)
+                    {
+                        <span>📩 Envíanos tus comentarios, sugerencias o reportes <span class="beta-contact-tip">(incluye el correo con el que te registraste en la app)</span>:</span>
+                    }
+                    else
+                    {
+                        <span>📩 Envíanos el <strong>correo de tu iPhone (Apple ID)</strong> para registrarte como tester y mándanos tus comentarios:</span>
+                    }
                 </div>
 
                 <div class="beta-contact-grid">
@@ -475,7 +483,9 @@
 
     private bool EsAndroid => string.Equals(Plataforma, "ANDROID", StringComparison.OrdinalIgnoreCase);
 
-    private const string MailtoUrl = "mailto:jgasparmxx@gmail.com?subject=Feedback%20Beta%20Senderismo%20con%20Amigos&body=Hola%20equipo%2C%0A%0ACorreo%20registrado%20en%20la%20app%3A%20%0AComentario%20o%20sugerencia%3A%20";
+    private string MailtoUrl => EsAndroid
+        ? "mailto:jgasparmxx@gmail.com?subject=Feedback%20Beta%20Android%20Senderismo%20con%20Amigos&body=Hola%20equipo%2C%0A%0ACorreo%20registrado%20en%20la%20app%3A%20%0AComentario%20o%20sugerencia%3A%20"
+        : "mailto:jgasparmxx@gmail.com?subject=Alta%20Tester%20iPhone%20Senderismo%20con%20Amigos&body=Hola%20equipo%2C%0A%0AYa%20instal%C3%A9%20Apple%20TestFlight%20en%20mi%20iPhone.%0AMi%20correo%20de%20iPhone%20(Apple%20ID)%20para%20darme%20de%20alta%20como%20tester%20es%3A%20";
 
     private string WhatsAppUrl
     {
@@ -485,7 +495,9 @@
             if (!string.IsNullOrWhiteSpace(configured))
                 return configured.Trim();
 
-            return "https://wa.me/529616603835?text=Hola%20sirmartillo%2C%20estoy%20probando%20la%20app%20Beta%20de%20Senderismo%20con%20Amigos.%20Mi%20correo%20registrado%20es%3A%20";
+            return EsAndroid
+                ? "https://wa.me/529616603835?text=Hola%20sirmartillo%2C%20estoy%20probando%20la%20app%20Beta%20de%20Senderismo%20con%20Amigos.%20Mi%20correo%20registrado%20es%3A%20"
+                : "https://wa.me/529616603835?text=Hola%20sirmartillo%2C%20ya%20instal%C3%A9%20Apple%20TestFlight%20en%20mi%20iPhone.%20Mi%20correo%20de%20iPhone%20(Apple%20ID)%20para%20registrarme%20como%20tester%20es%3A%20";
         }
     }
 
