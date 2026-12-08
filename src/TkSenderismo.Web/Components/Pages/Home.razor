@@ -1,0 +1,367 @@
+@page "/"
+@rendermode InteractiveServer
+@using TkSenderismo.Client.Services
+@using TkSenderismo.Client.Components
+@using TkSenderismo.Shared.Models
+@using TkSenderismo.Web.Components
+@using TkSenderismo.Web.Services
+@inject AuthService Auth
+@inject PostgrestService Postgrest
+@inject NavigationManager Navigation
+@inject IJSRuntime JS
+
+<PageTitle>Senderismo con amigos | Portal Oficial</PageTitle>
+
+<style>
+    /* GARANTIZAR LAYOUT LADO A LADO EN MONITOR Y LAPTOP (SIN SCROLL) */
+    .home-split-layout {
+        display: flex !important;
+        flex-direction: row !important;
+        flex-wrap: nowrap !important;
+        align-items: stretch !important;
+        gap: 16px !important;
+        width: 100% !important;
+        max-width: 1240px !important;
+        height: 100% !important;
+        max-height: calc(100vh - 125px) !important;
+    }
+
+    /* COLUMNA PRINCIPAL IZQUIERDA: BONDADES Y CONCEPTOS DEL SENDERISMO */
+    .home-main-col {
+        flex: 1 1 auto !important;
+        min-width: 0 !important;
+        display: flex !important;
+        flex-direction: column !important;
+    }
+
+    /* COLUMNA LATERAL DERECHA: DEMO EN VIVO Y ACCIONES DE DESCARGA */
+    .home-side-col {
+        width: 320px !important;
+        min-width: 290px !important;
+        max-width: 330px !important;
+        flex: 0 0 320px !important;
+        display: flex !important;
+        flex-direction: column !important;
+    }
+
+    @@media (max-width: 768px) {
+        .home-split-layout {
+            flex-direction: column !important;
+            max-height: none !important;
+            height: auto !important;
+            gap: 14px !important;
+        }
+        .home-main-col {
+            width: 100% !important;
+            max-width: 100% !important;
+            flex: none !important;
+            height: auto !important;
+            order: 1 !important;
+        }
+        .home-side-col {
+            width: 100% !important;
+            max-width: 100% !important;
+            flex: none !important;
+            height: auto !important;
+            order: 2 !important;
+        }
+    }
+</style>
+
+<div class="home-split-layout">
+    
+    <!-- =========================================================================
+         COLUMNA IZQUIERDA: GRAN PANEL PRINCIPAL CON LAS BONDADES Y CONCEPTOS
+         ========================================================================= -->
+    <main class="home-main-col">
+        <div class="main-showcase-panel">
+            
+            <!-- Cabecera del Panel con Logo Android a 1/3 y Título Amigable -->
+            <div class="showcase-header-row">
+                <img src="/images/logo_senderismo_android_real.jpg" 
+                     alt="Logo Android Senderismo" 
+                     class="android-logo-compact" />
+
+                <div class="showcase-title-group">
+                    <span class="tag-nature-pill">🌿 EXPERIENCIA &amp; SEGURIDAD</span>
+                    <h2 class="showcase-quote-title">
+                        La ruta de montaña en tu bolsillo: alertas, ritmo y apoyo cercano incluso sin señal.
+                    </h2>
+                </div>
+            </div>
+
+            <p class="showcase-lead-text">
+                Una herramienta pensada para que sepas exactamente dónde estás gracias a rutas 
+                previamente trazadas. Conoce las dificultades del camino para ir bien preparado, 
+                garantizando tu protección y facilitando una comunicación efectiva durante todo el trayecto.
+            </p>
+
+            <div class="showcase-divider"></div>
+
+            <!-- Título Introductorio de Funcionalidades en el Teléfono -->
+            <div class="senderista-features-header">
+                <span class="tag-nature-pill">📱 EN TU TELÉFONO</span>
+                <h3 class="senderista-features-title">
+                    Todo el control y tu seguridad, en la palma de tu mano
+                </h3>
+                <p class="senderista-features-subtitle">
+                    Descubre las herramientas clave que tu teléfono pone a tu favor en cada sendero:
+                </p>
+            </div>
+
+            <!-- Items de Concepto Principal del Senderista -->
+            <div class="senderista-concept-list">
+                <div class="senderista-concept-item">
+                    <span class="senderista-concept-letter">a)</span>
+                    <div class="senderista-concept-body">
+                        <strong class="senderista-concept-strong">Mapa de las rutas y puntos de referencia:</strong> 
+                        Ubícate con precisión sobre el camino previamente trazado para no desorientarte.
+                    </div>
+                </div>
+
+                <div class="senderista-concept-item">
+                    <span class="senderista-concept-letter">b)</span>
+                    <div class="senderista-concept-body">
+                        <strong class="senderista-concept-strong">Información de puntos clave y terreno:</strong> 
+                        Alertas de terreno lodoso, piedras sueltas o sitios de interés donde vale la pena apreciar el lugar.
+                    </div>
+                </div>
+
+                <div class="senderista-concept-item">
+                    <span class="senderista-concept-letter">c)</span>
+                    <div class="senderista-concept-body">
+                        <strong class="senderista-concept-strong">Acompañantes y contacto de emergencia:</strong> 
+                        Conoce a los integrantes de la ruta y designa a quién proporcionar datos personales ante cualquier imprevisto.
+                    </div>
+                </div>
+
+                <div class="senderista-concept-item">
+                    <span class="senderista-concept-letter">d)</span>
+                    <div class="senderista-concept-body">
+                        <strong class="senderista-concept-strong">Trayecto, avance y velocidad en tiempo real:</strong> 
+                        La aplicación te va informando el recorrido y midiendo tu velocidad de avance, así como datos de tu desempeño.
+                    </div>
+                </div>
+            </div>
+
+            <!-- Frase de Cierre Grande y Llamativa a todo el renglón -->
+            <div class="closing-nature-banner-large">
+                <span class="closing-banner-text">
+                    &ldquo;Todo esto para disfrutar el sendero entre amigos, conocidos y crear lazos fuertes en la montaña.&rdquo;
+                </span>
+            </div>
+
+        </div>
+    </main>
+
+    <!-- =========================================================================
+         COLUMNA DERECHA: PANEL LATERAL DE PRUEBA Y ACCIONES (DEMO + APPS)
+         ========================================================================= -->
+    <aside class="home-side-col">
+        <div class="sidebar-list-card">
+            
+            <!-- TARJETA 1 (SUPERIOR): DEMOSTRACIÓN INTERACTIVA EN VIVO DE LA RUTA -->
+            <div class="sidebar-card-box demo-box">
+                <div class="showcase-badge-pill">
+                    <span class="showcase-pulse-dot"></span>
+                    <span>DEMO INTERACTIVA EN VIVO</span>
+                </div>
+                
+                <p class="showcase-route-lead">
+                    ¡Explora una ruta real! Comprueba en acción todas las <strong>ventajas y funciones</strong>: mapa con traza GPS, puntos clave, altimetría, fotos y seguridad.
+                </p>
+
+                <button class="btn-open-demo-route" @onclick="AbrirRutaMuestra" disabled="@isLoadingRutaMuestra" title="Explorar la traza interactiva de La Campana">
+                    @if (isLoadingRutaMuestra)
+                    {
+                        <span class="d-flex align-items-center justify-content-center gap-2">
+                            <span class="spinner-border spinner-border-sm" role="status"></span>
+                            <span>Cargando mapa...</span>
+                        </span>
+                    }
+                    else
+                    {
+                        <span class="d-flex align-items-center gap-2">
+                            <span>🗺️</span>
+                            <span>Ver Ruta: La Campana</span>
+                        </span>
+                        <span class="btn-arrow">&rarr;</span>
+                    }
+                </button>
+            </div>
+
+            <!-- TARJETA 2 (INTERMEDIA): INVITACIÓN A REGISTRARSE COMO AGRUPACIÓN -->
+            <div class="sidebar-card-box register-group-box">
+                <p class="register-group-question">
+                    ¿Eres líder de una agrupación de senderistas?
+                </p>
+                <p class="register-group-subcopy">
+                    Únete para descubrir nuevas rutas, compartir tus salidas y hacer crecer nuestra comunidad.
+                </p>
+
+                <button type="button" class="btn-register-group" @onclick="AbrirRegistroAgrupacion" title="Conoce las reglas y agrega tu agrupación">
+                    <span class="btn-register-group-left">
+                        <span class="btn-group-icon-wrap" aria-hidden="true">
+                            <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+                                <path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2" />
+                                <circle cx="9" cy="7" r="4" />
+                                <path d="M22 21v-2a4 4 0 0 0-3-3.87" />
+                                <path d="M16 3.13a4 4 0 0 1 0 7.75" />
+                            </svg>
+                        </span>
+                        <span class="btn-register-group-text">¡Agrega tu agrupación!</span>
+                    </span>
+                    <span class="btn-arrow">&rarr;</span>
+                </button>
+
+                <button type="button" class="btn-report-falta" @onclick="AbrirReporteFalta" title="Reportar una falta a las reglas de uso">
+                    <span class="btn-report-falta-left">
+                        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                            <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z" />
+                            <line x1="12" y1="8" x2="12" y2="12" />
+                            <line x1="12" y1="16" x2="12.01" y2="16" />
+                        </svg>
+                        <span>Reportar una falta o contenido</span>
+                    </span>
+                    <span class="btn-arrow">&rarr;</span>
+                </button>
+            </div>
+
+            <!-- TARJETA 3 (INFERIOR): REGISTRO Y DESCARGA DE APLICACIONES MÓVILES -->
+            <div class="sidebar-card-box download-box">
+                <div class="notice-register-section">
+                    <strong class="notice-register-title">
+                        ¿AÚN NO TE HAS REGISTRADO?
+                    </strong>
+                    <p class="notice-register-text">
+                        Para unirte a salidas de grupo y ver todas las rutas de tu club, 
+                        te invitamos a instalar nuestra app móvil oficial:
+                    </p>
+                </div>
+
+                <div class="downloads-grid-two-cols">
+                    <!-- Columna 1: Android APK -->
+                    <a href="/tksenderismo.apk" download="tksenderismo.apk" class="btn-download-col" title="Instalar App Android (APK Oficial)">
+                        <svg width="22" height="22" fill="currentColor" viewBox="0 0 16 16" style="flex-shrink: 0; color: #166534;">
+                            <path d="M2.76 3.061a.5.5 0 0 1 .679.2l1.283 2.222A6.474 6.474 0 0 1 8 5c1.242 0 2.392.35 3.278.483l1.283-2.222a.5.5 0 1 1 .866.5l-1.25 2.165A6.471 6.471 0 0 1 14.5 10.5v.5h-13v-.5c0-1.956.86-3.712 2.223-4.912l-1.25-2.165a.5.5 0 0 1 .287-.362zM5.5 8.5a.75.75 0 1 0 0-1.5.75.75 0 0 0 0 1.5zm5 0a.75.75 0 1 0 0-1.5.75.75 0 0 0 0 1.5z"/>
+                        </svg>
+                        <div class="btn-download-text">
+                            <span class="btn-download-platform">Android</span>
+                            <span class="btn-download-sub">APK Directo</span>
+                        </div>
+                    </a>
+
+                    <!-- Columna 2: Apple iOS -->
+                    <a href="https://testflight.apple.com/" target="_blank" rel="noopener noreferrer" class="btn-download-col" title="Instalar App iPhone (Apple iOS)">
+                        <svg width="22" height="22" fill="currentColor" viewBox="0 0 16 16" style="flex-shrink: 0; color: #334155;">
+                            <path d="M11.182.008C11.148-.03 9.923.023 8.857 1.18c-1.066 1.156-.902 2.482-.878 2.516.024.034 1.52.087 2.475-1.258.955-1.345.762-2.391.728-2.43zm3.314 11.733c-.048-.096-2.325-1.234-2.113-3.422.212-2.189 1.675-2.789 1.698-2.854.023-.065-.597-.79-1.254-1.157a3.692 3.692 0 0 0-1.563-.434c-.108-.003-.483-.095-1.254.116-.508.139-1.653.589-1.968.607-.316.018-1.256-.522-2.267-.665-.937-.133-1.752.126-2.352.571-1.037.768-1.879 2.247-1.879 4.256 0 2.01.69 4.195 1.574 5.378.884 1.183 1.956 2.086 2.87 2.086.914 0 1.253-.611 2.378-.611 1.125 0 1.442.611 2.396.611.954 0 2.02-.976 2.895-2.179.37-.51.782-1.18 1.045-1.794l-.228-.106z"/>
+                        </svg>
+                        <div class="btn-download-text">
+                            <span class="btn-download-platform">iPhone</span>
+                            <span class="btn-download-sub">Apple iOS</span>
+                        </div>
+                    </a>
+                </div>
+            </div>
+
+        </div>
+    </aside>
+
+</div>
+
+<!-- =========================================================================
+     POPUP INTERACTIVO CON DETALLE TÉCNICO Y MAPA DE LA RUTA DE MUESTRA
+     ========================================================================= -->
+@if (selectedRutaDetalle != null)
+{
+    <ModalDetalleRutaPopUp @key="selectedRutaDetalle.Ruta?.Id" 
+                           RutaDetalle="@selectedRutaDetalle" 
+                           OnClose="CerrarDetalleRuta" />
+}
+
+<!-- =========================================================================
+     POPUP INTERACTIVO DE REGISTRO DE NUEVA AGRUPACIÓN (REGLAS + DATOS)
+     ========================================================================= -->
+@if (mostrarModalRegistroAgrupacion)
+{
+    <ModalRegistroAgrupacion OnClose="CerrarRegistroAgrupacion" />
+}
+
+<!-- =========================================================================
+     POPUP INTERACTIVO DE REPORTE DE FALTAS Y CONSULTA DE FOLIO
+     ========================================================================= -->
+@if (mostrarModalReporteFalta)
+{
+    <ReporteFaltaPanel IsModal="true"
+                       Origen="WEB"
+                       OnClose="CerrarReporteFalta"
+                       OnCargarAgrupaciones="Postgrest.GetAgrupacionesAsync"
+                       OnRegistrarReporte="Postgrest.RegistrarReporteFaltaAsync" />
+}
+
+@code {
+    private string idRutaMuestra = "CAMPA";
+    private RutaDetalleDesencriptadaDto? selectedRutaDetalle;
+    private bool isLoadingRutaMuestra = false;
+    private bool mostrarModalRegistroAgrupacion = false;
+    private bool mostrarModalReporteFalta = false;
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (firstRender)
+        {
+            await Auth.InitializeAsync();
+            if (Auth.IsAuthenticated)
+            {
+                Navigation.NavigateTo("/portal");
+            }
+        }
+    }
+
+    private async Task AbrirRutaMuestra()
+    {
+        if (selectedRutaDetalle != null) return;
+
+        isLoadingRutaMuestra = true;
+        StateHasChanged();
+
+        try
+        {
+            selectedRutaDetalle = await Postgrest.GetRutaDetalleAsync(idRutaMuestra);
+        }
+        catch (Exception ex)
+        {
+            Console.WriteLine($"Error al consultar ruta de muestra {idRutaMuestra}: {ex.Message}");
+        }
+        finally
+        {
+            isLoadingRutaMuestra = false;
+            StateHasChanged();
+        }
+    }
+
+    private void CerrarDetalleRuta()
+    {
+        selectedRutaDetalle = null;
+    }
+
+    private void AbrirRegistroAgrupacion()
+    {
+        mostrarModalRegistroAgrupacion = true;
+    }
+
+    private void CerrarRegistroAgrupacion()
+    {
+        mostrarModalRegistroAgrupacion = false;
+    }
+
+    private void AbrirReporteFalta()
+    {
+        mostrarModalReporteFalta = true;
+    }
+
+    private void CerrarReporteFalta()
+    {
+        mostrarModalReporteFalta = false;
+    }
+}

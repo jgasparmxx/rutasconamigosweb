@@ -1,0 +1,1871 @@
+@namespace TkSenderismo.Client.Components
+@inject IJSRuntime JS
+@implements IAsyncDisposable
+
+<div class="route-modal-backdrop" @onclick="CerrarModal">
+    <div class="route-modal-container" @onclick:stopPropagation="true">
+        
+        <!-- =========================================================================
+             1. CABECERA PRINCIPAL DEL POPUP (TÍTULO Y METADATOS TÉCNICOS)
+             ========================================================================= -->
+        <header class="route-modal-header">
+            <div class="header-title-box">
+                <span class="route-icon-badge">🏔️</span>
+                <div>
+                    <h3 class="route-main-name">RUTA: @(RutaDetalle?.Ruta?.Nombre?.ToUpper() ?? "SIN NOMBRE")</h3>
+                    <div class="route-header-pills">
+                        <span class="header-pill pill-dist">📏 @(RutaDetalle?.Ruta?.DistanciaKm.ToString("0.0") ?? "0.0") km</span>
+                        <span class="header-pill pill-desn">⛰️ +@(RutaDetalle?.Ruta?.DesnivelPositivo.ToString("0") ?? "0")m / -@(RutaDetalle?.Ruta?.DesnivelNegativo?.ToString("0") ?? "0")m</span>
+                        <button type="button" class="header-pill pill-diff pill-diff-clickable" @onclick="AbrirGuiaNivel" title="Haz clic para ver características, ropa, avituallamiento y alimento ideal">
+                            <span>🧗 @(RutaDetalle?.Ruta?.Dificultad ?? "Intermedio")</span>
+                            <span class="pill-info-cue" aria-hidden="true">ⓘ</span>
+                        </button>
+                        <span class="header-pill pill-author">👤 @(RutaDetalle?.Ruta?.EmailCreador ?? RutaDetalle?.Ruta?.Agrupacion ?? "Club Oficial")</span>
+                        @if (!string.IsNullOrEmpty(RutaDetalle?.Ruta?.Fecha))
+                        {
+                            <span class="header-pill pill-date">📅 @RutaDetalle.Ruta.Fecha</span>
+                        }
+                    </div>
+                </div>
+            </div>
+
+            <button class="btn-close-modal" @onclick="CerrarModal" title="Cerrar visor">
+                ✕
+            </button>
+        </header>
+
+        <!-- =========================================================================
+             2. CUERPO LADO A LADO: COLUMNA IZQUIERDA (MAPA 63%) Y DERECHA (MULTIMEDIA 37%)
+             ========================================================================= -->
+        <div class="route-modal-body">
+            
+            <!-- ---------------------------------------------------------------------
+                 COLUMNA IZQUIERDA: MAPA VECTORIAL + PERFIL ALTIMÉTRICO + DATOS DEL PUNTO
+                 --------------------------------------------------------------------- -->
+            <div class="route-left-pane">
+                
+                <!-- Visor Leaflet -->
+                <div class="map-wrapper">
+                    <div id="@mapElementId" class="map-frame"></div>
+                    @if (isLoadingMap)
+                    {
+                        <div class="map-loading-overlay">
+                            <span class="mono-tag">CARGANDO MAPA VECTORIAL...</span>
+                        </div>
+                    }
+
+                    <!-- Indicador flotante sobre el mapa -->
+                    <div class="map-watermark-tag">
+                        <span>OPENSTREETMAP • ESTADOS EN VIVO</span>
+                    </div>
+                </div>
+
+                <!-- Barra Compacta de Recorrido Virtual y Navegación (Solo Modo Teléfono) -->
+                <div class="mobile-tour-dock" aria-label="Controles de recorrido virtual">
+                    <div class="mobile-tour-left">
+                        @if (!isVirtualTourActive)
+                        {
+                            <button type="button" class="mobile-btn-play" @onclick="IniciarRecorridoVirtual">
+                                <span>▶</span>
+                                <span>Recorrido con Voz</span>
+                            </button>
+                        }
+                        else
+                        {
+                            <button type="button" class="mobile-btn-pause" @onclick="PausarRecorridoVirtual">
+                                <span>⏸</span>
+                                <span>Pausar</span>
+                            </button>
+                        }
+
+                        <button type="button" class="mobile-btn-reset" @onclick="ReiniciarRecorrido" title="Reiniciar desde punto 1">
+                            ↺
+                        </button>
+                    </div>
+
+                    <div class="mobile-tour-right">
+                        <button type="button" class="mobile-step-btn" @onclick="IrAPuntoAnterior" title="Punto anterior">◀</button>
+                        <span class="mobile-step-counter">#@(selectedPointIndex + 1)/@puntosRuta.Count</span>
+                        <button type="button" class="mobile-step-btn" @onclick="IrAPuntoSiguiente" title="Punto siguiente">▶</button>
+                        @if (puntosConFoto.Count > 0)
+                        {
+                            <span class="mobile-photo-pill" title="Fotografías en esta ruta">📸 @puntosConFoto.Count</span>
+                        }
+                    </div>
+                </div>
+
+                <!-- Perfil Altimétrico Interactivo SVG (Propuesta 2) -->
+                <div class="elevation-profile-card">
+                    <div class="profile-header">
+                        <span class="profile-title">📈 PERFIL ALTIMÉTRICO (DESNIVEL Y DISTANCIA)</span>
+                        <span class="profile-coords-hint">Haz clic en la gráfica para saltar al punto</span>
+                    </div>
+
+                    <div class="profile-svg-box">
+                        @if (puntosRuta.Count > 1)
+                        {
+                            <svg viewBox="0 0 500 70" preserveAspectRatio="none" class="elevation-svg">
+                                <defs>
+                                    <linearGradient id="elevGradient" x1="0%" y1="0%" x2="0%" y2="100%">
+                                        <stop offset="0%" stop-color="#22c55e" stop-opacity="0.6" />
+                                        <stop offset="100%" stop-color="#22c55e" stop-opacity="0.05" />
+                                    </linearGradient>
+                                </defs>
+                                
+                                <!-- Relleno de área de montaña -->
+                                <path d="@svgAreaPath" fill="url(#elevGradient)" />
+                                <!-- Línea de relieve -->
+                                <path d="@svgLinePath" fill="none" stroke="#4ade80" stroke-width="2.5" stroke-linejoin="round" />
+
+                                <!-- Marcadores de hitos en la gráfica -->
+                                @for (int i = 0; i < puntosRuta.Count; i++)
+                                {
+                                    var idx = i;
+                                    var pt = puntosRuta[idx];
+                                    var cx = GetSvgX(idx);
+                                    var cy = GetSvgY(pt.Altitud);
+                                    var isSelected = (idx == selectedPointIndex);
+                                    var color = GetEstadoColor(pt.Estado, pt.EsFinRuta);
+
+                                    <circle cx="@cx.ToString("0.0", System.Globalization.CultureInfo.InvariantCulture)" 
+                                            cy="@cy.ToString("0.0", System.Globalization.CultureInfo.InvariantCulture)" 
+                                            r="@(isSelected ? "6" : "3.5")" 
+                                            fill="@(isSelected ? "#38bdf8" : color)" 
+                                            stroke="#ffffff" 
+                                            stroke-width="@(isSelected ? "2" : "1")" 
+                                            style="cursor: pointer;"
+                                            @onclick="() => SeleccionarPunto(idx)" />
+                                }
+                            </svg>
+                        }
+                        else
+                        {
+                            <div class="profile-empty">Traza continua sin desnivel registrado.</div>
+                        }
+                    </div>
+                </div>
+
+                <!-- Panel de Datos del Punto Seleccionado con FONDOS DE COLOR DIFERENTE -->
+                <div class="point-metrics-container">
+                    
+                    <!-- Fila 1: 5 Métricas Técnicas Compactas con Fondos Distintivos -->
+                    <div class="metrics-row-top">
+                        <!-- 1. Coordenadas (Azul pizarra) -->
+                        <div class="metric-card metric-coords">
+                            <span class="metric-lbl">🌐 COORDENADAS</span>
+                            <span class="metric-val">@selectedPunto?.Latitud.ToString("0.0000"), @selectedPunto?.Longitud.ToString("0.0000")</span>
+                        </div>
+
+                        <!-- 2. Altitud (Verde bosque) -->
+                        <div class="metric-card metric-alt">
+                            <span class="metric-lbl">⛰️ ALTITUD</span>
+                            <span class="metric-val">@(selectedPunto?.Altitud > 0 ? $"{selectedPunto?.Altitud:0} m" : "Alt. Base")</span>
+                        </div>
+
+                        <!-- 3. Distancia al Siguiente (Azul cielo) -->
+                        <div class="metric-card metric-dist">
+                            <span class="metric-lbl">📏 DIST. AL SIGUIENTE</span>
+                            <span class="metric-val">@distanciaAlSiguienteTexto</span>
+                        </div>
+
+                        <!-- 4. Desnivel al Siguiente (Ámbar / Naranja) -->
+                        <div class="metric-card metric-desn">
+                            <span class="metric-lbl">📈 DESNIVEL SIG. (Δh)</span>
+                            <span class="metric-val">@desnivelAlSiguienteTexto</span>
+                        </div>
+
+                        <!-- 5. Estado del Punto (Color oficial del estado en Android) -->
+                        <div class="metric-card metric-state" style="border-left: 4px solid @estadoColor; background: @estadoFondo;">
+                            <span class="metric-lbl" style="color: @estadoColor;">@estadoIcono ESTADO DEL PUNTO</span>
+                            <span class="metric-val" style="color: #ffffff;">@estadoNombre</span>
+                        </div>
+                    </div>
+
+                    <!-- Fila 2: Tarjeta Completa y Destacada para la DESCRIPCIÓN DEL PUNTO -->
+                    <div class="metric-card-desc-full">
+                        <div class="metric-desc-header">
+                            <span class="metric-desc-tag">📝 DESCRIPCIÓN DEL PUNTO / INSTRUCCIÓN DEL GUÍA:</span>
+                            <span class="metric-desc-faro">Punto #@(selectedPointIndex + 1) de @puntosRuta.Count</span>
+                        </div>
+                        <div class="metric-desc-text">
+                            @(string.IsNullOrWhiteSpace(selectedPunto?.Descripcion) ? "Punto de paso y control sin observaciones específicas." : selectedPunto.Descripcion)
+                        </div>
+                    </div>
+
+                </div>
+
+            </div>
+
+            <!-- ---------------------------------------------------------------------
+                 COLUMNA DERECHA: RECORRIDO VIRTUAL CON VOZ + RESUMEN + FOTO CON FLECHAS
+                 --------------------------------------------------------------------- -->
+            <div class="route-right-pane">
+                
+                <!-- Barra de Acciones del Recorrido Virtual con Voz -->
+                <div class="actions-voice-card">
+                    <div class="voice-buttons-row">
+                        @if (!isVirtualTourActive)
+                        {
+                            <button class="btn-voice-play" @onclick="IniciarRecorridoVirtual">
+                                <span class="voice-icon">▶</span>
+                                <div class="voice-text">
+                                    <strong>RECORRIDO VIRTUAL CON VOZ</strong>
+                                    <small>Navegación asistida por puntos</small>
+                                </div>
+                            </button>
+                        }
+                        else
+                        {
+                            <button class="btn-voice-pause" @onclick="PausarRecorridoVirtual">
+                                <span class="voice-icon">⏸</span>
+                                <div class="voice-text">
+                                    <strong>PAUSAR RECORRIDO</strong>
+                                    <small>Voz en punto #@(selectedPointIndex + 1)</small>
+                                </div>
+                            </button>
+                        }
+
+                        <button class="btn-voice-reset" @onclick="ReiniciarRecorrido" title="Reiniciar desde punto 1">
+                            ↺
+                        </button>
+                    </div>
+
+                    <!-- Resumen del Header idéntico a Android -->
+                    <div class="route-summary-compact">
+                        <div class="summary-line">
+                            <span class="summary-item"><strong>Puntos:</strong> @puntosRuta.Count</span>
+                            <span class="summary-sep">•</span>
+                            <span class="summary-item"><strong>Fotos:</strong> @puntosConFoto.Count</span>
+                            <span class="summary-sep">•</span>
+                            <span class="summary-item"><strong>Conectividad:</strong> @(selectedPunto?.TieneConectividad == true ? "🟢 Celular" : "🔴 Sin Señal")</span>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Visor de Fotografía con Flechas Laterales -->
+                <div class="photo-viewer-card">
+                    <div class="photo-viewer-header">
+                        <span class="photo-title">📸 FOTOGRAFÍA DEL PUNTO #@(selectedPointIndex + 1)</span>
+                        @if (puntosConFoto.Count > 0)
+                        {
+                            <span class="photo-counter">
+                                Foto @(currentPhotoSubIndex + 1) de @puntosConFoto.Count
+                            </span>
+                        }
+                    </div>
+
+                    <!-- Banner de descripción directamente junto a la foto -->
+                    <div class="photo-desc-highlight">
+                        <span class="photo-desc-badge-state" style="background:@estadoColor;">@estadoIcono @estadoNombre</span>
+                        <span class="photo-desc-badge-text">
+                            @(string.IsNullOrWhiteSpace(selectedPunto?.Descripcion) ? "Punto sin descripción registrada" : selectedPunto.Descripcion)
+                        </span>
+                    </div>
+
+                    <div class="photo-viewport-box">
+                        @if (!string.IsNullOrEmpty(selectedPunto?.FotoPath))
+                        {
+                            <!-- Imagen principal ampliable al hacer clic -->
+                            <img src="@selectedPunto.FotoPath" 
+                                 alt="Foto del sendero" 
+                                 class="active-route-photo" 
+                                 @onclick="AbrirZoomFoto" 
+                                 title="Haz clic para agrandar y copiar" />
+
+                            <div class="photo-click-hint" @onclick="AbrirZoomFoto">
+                                🔍 Clic para agrandar y copiar
+                            </div>
+                        }
+                        else
+                        {
+                            <!-- Placeholder compacto y oscuro si el punto no tiene imagen asociada -->
+                            <div class="photo-empty-box">
+                                <span class="photo-empty-icon">🏔️</span>
+                                <p class="photo-empty-text">Este punto no tiene fotografía registrada.</p>
+                                @if (puntosConFoto.Count > 0)
+                                {
+                                    <button type="button" class="btn-next-photo-dark" @onclick="IrASiguienteFoto">
+                                        Ver siguiente punto con foto &rarr;
+                                    </button>
+                                }
+                            </div>
+                        }
+
+                        <!-- Flechas de Navegación en los extremos -->
+                        <button class="nav-arrow arrow-left" @onclick="IrAPuntoAnterior" title="Punto anterior (◀)">
+                            ◀
+                        </button>
+                        <button class="nav-arrow arrow-right" @onclick="IrAPuntoSiguiente" title="Punto siguiente (▶)">
+                            ▶
+                        </button>
+                    </div>
+                </div>
+
+            </div>
+
+        </div> <!-- Cierre route-modal-body -->
+
+    </div> <!-- Cierre route-modal-container -->
+</div>
+
+<!-- =========================================================================
+     3.5 MODAL GUÍA DE NIVEL (CARACTERÍSTICAS, ROPA, AVITUALLAMIENTO Y ALIMENTO)
+     ========================================================================= -->
+@if (mostrarGuiaNivel)
+{
+    <ModalGuiaNivelPopUp Nivel="@(RutaDetalle?.Ruta?.Dificultad ?? "Intermedio")"
+                         NombreRuta="@RutaDetalle?.Ruta?.Nombre"
+                         DistanciaKm="@RutaDetalle?.Ruta?.DistanciaKm"
+                         DesnivelPositivo="@RutaDetalle?.Ruta?.DesnivelPositivo"
+                         OnClose="CerrarGuiaNivel" />
+}
+
+<!-- =========================================================================
+     3. MODAL DE ZOOM HD / LIGHTBOX CON EXCEPCIÓN EXPRESA DE COPIA
+     ========================================================================= -->
+@if (mostrarModalZoom && selectedPunto != null && !string.IsNullOrEmpty(selectedPunto.FotoPath))
+{
+    <div class="photo-lightbox-modal allow-copy" @onclick="CerrarZoomFoto">
+        <div class="lightbox-content-box allow-copy" @onclick:stopPropagation="true">
+            
+            <div class="lightbox-toolbar allow-copy">
+                <div class="lightbox-title allow-copy">
+                    <strong>Punto #@(selectedPointIndex + 1):</strong> @selectedPunto.Descripcion
+                </div>
+
+                <div class="lightbox-buttons allow-copy">
+                    <button class="btn-lightbox-action allow-copy" @onclick="CopiarFotoAlPortapapeles">
+                        📋 Copiar Fotografía
+                    </button>
+                    <a href="@selectedPunto.FotoPath" target="_blank" download="foto_sendero.jpg" class="btn-lightbox-action allow-copy">
+                        ⬇️ Descargar
+                    </a>
+                    <button class="btn-lightbox-close allow-copy" @onclick="CerrarZoomFoto">
+                        ✕
+                    </button>
+                </div>
+            </div>
+
+            <div class="lightbox-image-wrapper allow-copy">
+                <img src="@selectedPunto.FotoPath" 
+                     alt="Foto en alta resolución" 
+                     class="lightbox-img allow-copy" />
+            </div>
+
+            @if (!string.IsNullOrEmpty(mensajeCopia))
+            {
+                <div class="lightbox-toast">
+                    @mensajeCopia
+                </div>
+            }
+        </div>
+    </div>
+}
+
+<style>
+    /* =========================================================================
+       ESTILOS DEL MODAL POPUP PRINCIPAL (TODO EN UNA PANTALLA)
+       ========================================================================= */
+    .route-modal-backdrop {
+        position: fixed;
+        top: 0; left: 0; right: 0; bottom: 0;
+        background: rgba(4, 7, 5, 0.88);
+        backdrop-filter: blur(6px);
+        z-index: 2000;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        padding: 12px;
+    }
+
+    .route-modal-container {
+        width: 96vw;
+        max-width: 1420px;
+        height: 94vh;
+        max-height: 920px;
+        background: #090e09;
+        border: 1px solid #1f3320;
+        border-radius: 14px;
+        box-shadow: 0 16px 48px rgba(0, 0, 0, 0.85);
+        display: flex;
+        flex-direction: column;
+        overflow: hidden;
+    }
+
+    /* Cabecera */
+    .route-modal-header {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        padding: 10px 16px;
+        background: #0e160e;
+        border-bottom: 1px solid #1a2b1a;
+        flex-shrink: 0;
+    }
+
+    .header-title-box {
+        display: flex;
+        align-items: center;
+        gap: 12px;
+    }
+
+    .route-icon-badge {
+        font-size: 26px;
+        background: #142214;
+        padding: 6px;
+        border-radius: 8px;
+        border: 1px solid #233a23;
+    }
+
+    .route-main-name {
+        margin: 0;
+        font-size: 16px;
+        font-weight: 800;
+        color: #f1f5f9;
+        letter-spacing: 0.5px;
+    }
+
+    .route-header-pills {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 6px;
+        margin-top: 3px;
+    }
+
+    .header-pill {
+        font-size: 11px;
+        font-family: monospace;
+        padding: 2px 7px;
+        border-radius: 4px;
+        background: #141c14;
+        border: 1px solid #273827;
+        color: #cbd5e1;
+    }
+
+    .pill-dist { color: #38bdf8; border-color: #0369a1; }
+    .pill-desn { color: #4ade80; border-color: #15803d; }
+    .pill-diff { color: #fbbf24; border-color: #b45309; }
+
+    .pill-diff-clickable {
+        display: inline-flex;
+        align-items: center;
+        gap: 4px;
+        cursor: pointer;
+        background: rgba(245, 158, 11, 0.14);
+        transition: all 0.15s ease;
+    }
+
+    .pill-diff-clickable:hover {
+        background: rgba(245, 158, 11, 0.28);
+        border-color: #fbbf24;
+        color: #fef08a;
+        transform: translateY(-1px);
+        box-shadow: 0 2px 8px rgba(245, 158, 11, 0.32);
+    }
+
+    .pill-info-cue {
+        font-size: 10px;
+        opacity: 0.9;
+    }
+
+    .btn-close-modal {
+        background: #182218;
+        border: 1px solid #2a3e2a;
+        color: #94a3b8;
+        font-size: 18px;
+        width: 34px;
+        height: 34px;
+        border-radius: 8px;
+        cursor: pointer;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        transition: all 0.2s;
+    }
+    .btn-close-modal:hover {
+        background: #b91c1c;
+        color: #ffffff;
+        border-color: #ef4444;
+    }
+
+    /* Cuerpo en 2 columnas */
+    .route-modal-body {
+        flex: 1 1 auto;
+        display: flex;
+        flex-direction: row;
+        gap: 14px;
+        padding: 12px 14px;
+        min-height: 0;
+        overflow: hidden;
+    }
+
+    /* Columna Izquierda (Mapa 68% peso visual predominante) */
+    .route-left-pane {
+        flex: 0 0 68%;
+        width: 68%;
+        display: flex;
+        flex-direction: column;
+        gap: 8px;
+        min-height: 0;
+        height: 100%;
+    }
+
+    .map-wrapper {
+        flex: 1 1 auto;
+        min-height: 240px;
+        position: relative;
+        background: #040704;
+        border: 1px solid #1a2a1a;
+        border-radius: 8px;
+        overflow: hidden;
+    }
+
+    .map-frame {
+        width: 100%;
+        height: 100%;
+    }
+
+    .map-loading-overlay {
+        position: absolute;
+        top: 0; left: 0; right: 0; bottom: 0;
+        background: rgba(9, 14, 9, 0.85);
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        z-index: 1000;
+    }
+
+    .map-watermark-tag {
+        position: absolute;
+        bottom: 8px;
+        left: 8px;
+        background: rgba(9, 14, 9, 0.75);
+        color: #94a3b8;
+        font-size: 9.5px;
+        font-family: monospace;
+        padding: 2px 6px;
+        border-radius: 4px;
+        border: 1px solid #1a2a1a;
+        pointer-events: none;
+        z-index: 990;
+    }
+
+    /* Perfil Altimétrico */
+    .elevation-profile-card {
+        flex: 0 0 68px;
+        height: 68px;
+        background: #080d08;
+        border: 1px solid #182818;
+        border-radius: 8px;
+        padding: 3px 8px;
+        display: flex;
+        flex-direction: column;
+        overflow: hidden;
+    }
+
+    .profile-header {
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        font-size: 9px;
+        color: #4ade80;
+        font-family: monospace;
+        font-weight: 700;
+        margin-bottom: 2px;
+    }
+
+    .profile-coords-hint {
+        color: #64748b;
+        font-size: 8px;
+    }
+
+    .profile-svg-box {
+        flex: 1 1 auto;
+        width: 100%;
+        height: 100%;
+        position: relative;
+    }
+
+    .elevation-svg {
+        width: 100%;
+        height: 100%;
+        overflow: visible;
+    }
+
+    .profile-empty {
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        height: 100%;
+        color: #64748b;
+        font-size: 11px;
+    }
+
+    /* Panel de Métricas y Descripción */
+    .point-metrics-container {
+        flex: 0 0 auto;
+        display: flex;
+        flex-direction: column;
+        gap: 6px;
+    }
+
+    .metrics-row-top {
+        display: grid;
+        grid-template-columns: repeat(5, 1fr);
+        gap: 6px;
+    }
+
+    .metric-card {
+        padding: 5px 8px;
+        border-radius: 6px;
+        display: flex;
+        flex-direction: column;
+        justify-content: center;
+        border: 1px solid rgba(255, 255, 255, 0.08);
+        min-height: 44px;
+    }
+
+    .metric-lbl {
+        font-size: 8px;
+        font-family: monospace;
+        font-weight: 700;
+        color: rgba(255, 255, 255, 0.7);
+        text-transform: uppercase;
+        margin-bottom: 2px;
+        white-space: nowrap;
+        overflow: hidden;
+        text-overflow: ellipsis;
+    }
+
+    .metric-val {
+        font-size: 11px;
+        font-weight: 700;
+        color: #ffffff;
+        font-family: monospace;
+        white-space: nowrap;
+        overflow: hidden;
+        text-overflow: ellipsis;
+    }
+
+    /* Colores temáticos diferenciados por ítem */
+    .metric-coords { background: #1e293b; border-color: #334155; }
+    .metric-alt    { background: #064e3b; border-color: #047857; }
+    .metric-dist   { background: #075985; border-color: #0284c7; }
+    .metric-desn   { background: #78350f; border-color: #b45309; }
+
+    /* Tarjeta Destacada de Descripción */
+    .metric-card-desc-full {
+        background: linear-gradient(135deg, #18241b 0%, #111a13 100%);
+        border: 1.5px solid #2d4a30;
+        border-radius: 6px;
+        padding: 6px 10px;
+    }
+
+    .metric-desc-header {
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        margin-bottom: 2px;
+    }
+
+    .metric-desc-tag {
+        font-size: 9px;
+        font-family: monospace;
+        font-weight: 800;
+        color: #4ade80;
+        letter-spacing: 0.3px;
+    }
+
+    .metric-desc-faro {
+        font-size: 9px;
+        font-family: monospace;
+        color: #94a3b8;
+    }
+
+    .metric-desc-text {
+        font-size: 12px;
+        font-weight: 600;
+        color: #ffffff;
+        line-height: 1.35;
+    }
+
+    /* Columna Derecha (Multimedia y Voz 32%) */
+    .route-right-pane {
+        flex: 0 0 32%;
+        width: 32%;
+        display: flex;
+        flex-direction: column;
+        gap: 8px;
+        min-height: 0;
+        height: 100%;
+    }
+
+    /* Tarjeta de Voz y Resumen */
+    .actions-voice-card {
+        flex: 0 0 auto;
+        background: #0d150d;
+        border: 1px solid #1a2a1a;
+        border-radius: 8px;
+        padding: 7px 10px;
+        display: flex;
+        flex-direction: column;
+        gap: 5px;
+    }
+
+    .voice-buttons-row {
+        display: flex;
+        gap: 6px;
+    }
+
+    .btn-voice-play {
+        flex: 1 1 auto;
+        background: linear-gradient(135deg, #0284c7 0%, #0369a1 100%);
+        border: 1px solid #38bdf8;
+        color: #ffffff;
+        border-radius: 6px;
+        padding: 6px 10px;
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        cursor: pointer;
+        transition: all 0.2s;
+    }
+    .btn-voice-play:hover {
+        background: #0284c7;
+        box-shadow: 0 0 10px rgba(56, 189, 248, 0.4);
+    }
+
+    .btn-voice-pause {
+        flex: 1 1 auto;
+        background: #b91c1c;
+        border: 1px solid #ef4444;
+        color: #ffffff;
+        border-radius: 6px;
+        padding: 6px 10px;
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        cursor: pointer;
+    }
+
+    .voice-icon { font-size: 16px; }
+
+    .voice-text {
+        text-align: left;
+        line-height: 1.1;
+    }
+    .voice-text strong {
+        display: block;
+        font-size: 11px;
+        letter-spacing: 0.3px;
+    }
+    .voice-text small {
+        font-size: 9px;
+        color: #e0f2fe;
+    }
+
+    .btn-voice-reset {
+        flex: 0 0 34px;
+        background: #141f14;
+        border: 1px solid #253825;
+        color: #94a3b8;
+        font-size: 16px;
+        border-radius: 6px;
+        cursor: pointer;
+    }
+    .btn-voice-reset:hover {
+        color: #ffffff;
+        border-color: #4ade80;
+    }
+
+    .route-summary-compact {
+        background: #070b07;
+        padding: 3px 8px;
+        border-radius: 4px;
+        border: 1px solid #142214;
+        font-size: 10px;
+        color: #94a3b8;
+        font-family: monospace;
+    }
+    .summary-line {
+        display: flex;
+        align-items: center;
+        justify-content: space-around;
+    }
+    .summary-sep { color: #334155; }
+
+    /* Tarjeta de Fotografía */
+    .photo-viewer-card {
+        flex: 1 1 auto;
+        background: #080d08;
+        border: 1px solid #1a2a1a;
+        border-radius: 8px;
+        padding: 8px;
+        display: flex;
+        flex-direction: column;
+        min-height: 220px;
+        overflow: hidden;
+    }
+
+    .photo-viewer-header {
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        margin-bottom: 4px;
+        flex-shrink: 0;
+    }
+
+    .photo-title {
+        font-size: 11px;
+        font-weight: 700;
+        color: #f1f5f9;
+        font-family: monospace;
+    }
+
+    .photo-counter {
+        font-size: 10px;
+        color: #f97316;
+        font-family: monospace;
+        font-weight: bold;
+    }
+
+    /* Banner de descripción sobre la foto */
+    .photo-desc-highlight {
+        background: #0f1710;
+        border: 1px solid #233a25;
+        border-radius: 4px;
+        padding: 4px 6px;
+        margin-bottom: 5px;
+        display: flex;
+        align-items: center;
+        gap: 6px;
+        flex-shrink: 0;
+    }
+
+    .photo-desc-badge-state {
+        font-size: 9.5px;
+        font-weight: bold;
+        color: #ffffff;
+        padding: 1px 5px;
+        border-radius: 3px;
+        white-space: nowrap;
+    }
+
+    .photo-desc-badge-text {
+        font-size: 11px;
+        color: #f1f5f9;
+        white-space: nowrap;
+        overflow: hidden;
+        text-overflow: ellipsis;
+    }
+
+    .photo-viewport-box {
+        flex: 1 1 auto;
+        width: 100%;
+        height: 100%;
+        min-height: 180px;
+        position: relative;
+        background: #000000;
+        border-radius: 6px;
+        overflow: hidden;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+    }
+
+    .active-route-photo {
+        max-width: 96%;
+        max-height: 94%;
+        width: auto;
+        height: auto;
+        object-fit: contain;
+        cursor: zoom-in;
+        display: block;
+        margin: auto;
+        border-radius: 4px;
+        transition: transform 0.2s;
+    }
+    .active-route-photo:hover {
+        transform: scale(1.015);
+    }
+
+    .photo-click-hint {
+        position: absolute;
+        bottom: 8px;
+        background: rgba(0, 0, 0, 0.75);
+        color: #ffffff;
+        font-size: 10.5px;
+        padding: 3px 8px;
+        border-radius: 4px;
+        border: 1px solid rgba(255, 255, 255, 0.2);
+        cursor: pointer;
+        pointer-events: auto;
+    }
+
+    .photo-empty-box {
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        justify-content: center;
+        padding: 16px 38px;
+        text-align: center;
+        gap: 6px;
+    }
+
+    .photo-empty-icon {
+        font-size: 32px;
+        line-height: 1;
+    }
+
+    .photo-empty-text {
+        color: #94a3b8;
+        font-size: 12px;
+        margin: 0;
+    }
+
+    .btn-next-photo-dark {
+        background: #14291e;
+        border: 1px solid #35634a;
+        color: #dcfce7;
+        font-size: 11.5px;
+        font-weight: 700;
+        padding: 6px 12px;
+        border-radius: 6px;
+        cursor: pointer;
+        transition: all 0.15s ease;
+    }
+
+    .btn-next-photo-dark:hover {
+        background: #1d3c2b;
+        border-color: #4ade80;
+        color: #ffffff;
+    }
+
+    /* Barra compacta de recorrido virtual: oculta en escritorio, protagonista en móvil */
+    .mobile-tour-dock {
+        display: none;
+    }
+
+    .nav-arrow {
+        position: absolute;
+        top: 50%;
+        transform: translateY(-50%);
+        width: 32px;
+        height: 48px;
+        background: rgba(0, 0, 0, 0.65);
+        border: 1px solid rgba(255, 255, 255, 0.2);
+        color: #ffffff;
+        font-size: 14px;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        cursor: pointer;
+        transition: all 0.2s;
+        z-index: 10;
+    }
+    .nav-arrow:hover {
+        background: rgba(2, 132, 199, 0.85);
+        border-color: #38bdf8;
+    }
+    .arrow-left { left: 0; border-radius: 0 6px 6px 0; }
+    .arrow-right { right: 0; border-radius: 6px 0 0 6px; }
+
+    /* =========================================================================
+       ESTILOS DEL MODAL LIGHTBOX / ZOOM HD CON COPIA PERMITIDA
+       ========================================================================= */
+    .photo-lightbox-modal {
+        position: fixed;
+        top: 0; left: 0; right: 0; bottom: 0;
+        background: rgba(0, 0, 0, 0.94);
+        z-index: 3000;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        padding: 16px;
+        user-select: auto !important;
+    }
+
+    .lightbox-content-box {
+        max-width: 90vw;
+        max-height: 92vh;
+        display: flex;
+        flex-direction: column;
+        background: #0b110b;
+        border: 1px solid #223822;
+        border-radius: 10px;
+        overflow: hidden;
+        position: relative;
+    }
+
+    .lightbox-toolbar {
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        padding: 8px 14px;
+        background: #141f14;
+        border-bottom: 1px solid #233623;
+    }
+
+    .lightbox-title {
+        color: #f1f5f9;
+        font-size: 13px;
+    }
+
+    .lightbox-buttons {
+        display: flex;
+        gap: 8px;
+    }
+
+    .btn-lightbox-action {
+        background: #0284c7;
+        color: #ffffff;
+        border: 1px solid #38bdf8;
+        border-radius: 6px;
+        padding: 5px 12px;
+        font-size: 11.5px;
+        cursor: pointer;
+        text-decoration: none;
+        display: flex;
+        align-items: center;
+        gap: 4px;
+    }
+    .btn-lightbox-action:hover { background: #0369a1; }
+
+    .btn-lightbox-close {
+        background: #27272a;
+        color: #ffffff;
+        border: 1px solid #3f3f46;
+        border-radius: 6px;
+        width: 30px;
+        height: 30px;
+        font-size: 14px;
+        cursor: pointer;
+    }
+    .btn-lightbox-close:hover { background: #b91c1c; }
+
+    .lightbox-image-wrapper {
+        flex: 1 1 auto;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        background: #000000;
+        overflow: auto;
+        padding: 8px;
+    }
+
+    .lightbox-img {
+        max-width: 86vw;
+        max-height: 80vh;
+        object-fit: contain;
+        border-radius: 4px;
+        user-select: auto !important;
+        cursor: default;
+    }
+
+    .lightbox-toast {
+        position: absolute;
+        bottom: 20px;
+        left: 50%;
+        transform: translateX(-50%);
+        background: #16a34a;
+        color: #ffffff;
+        font-weight: bold;
+        font-size: 12px;
+        padding: 6px 16px;
+        border-radius: 20px;
+        box-shadow: 0 4px 12px rgba(0, 0, 0, 0.4);
+    }
+
+    /* =========================================================================
+       MODO TELÉFONO / TABLET ESTRECHA (hasta 860px):
+       Mapa 100% ancho + Dock Recorrido Virtual + Perfil Altimétrico 100% ancho
+       ========================================================================= */
+    @@media (max-width: 860px) {
+        .route-modal-backdrop {
+            padding: 0;
+        }
+
+        .route-modal-container {
+            width: 100vw;
+            max-width: 100vw;
+            height: 100dvh;
+            max-height: 100dvh;
+            border-radius: 0;
+            border: none;
+        }
+
+        .route-modal-header {
+            padding: 8px 10px;
+            gap: 8px;
+        }
+
+        .route-icon-badge {
+            display: none;
+        }
+
+        .route-main-name {
+            font-size: 13.5px;
+            line-height: 1.2;
+        }
+
+        .route-header-pills {
+            gap: 4px;
+            margin-top: 4px;
+        }
+
+        .header-pill {
+            font-size: 10px;
+            padding: 2px 6px;
+        }
+
+        .pill-author,
+        .pill-date {
+            display: none;
+        }
+
+        .btn-close-modal {
+            width: 30px;
+            height: 30px;
+            font-size: 15px;
+            flex-shrink: 0;
+        }
+
+        /* Cuerpo vertical desplazable con orden controlado */
+        .route-modal-body {
+            flex-direction: column;
+            gap: 8px;
+            padding: 8px 10px 18px 10px;
+            overflow-y: auto;
+            -webkit-overflow-scrolling: touch;
+        }
+
+        .route-left-pane,
+        .route-right-pane {
+            display: contents;
+        }
+
+        /* 1. Mapa ocupando TODO el ancho del teléfono */
+        .map-wrapper {
+            order: 1;
+            width: 100%;
+            flex: 0 0 auto;
+            height: 44vh;
+            min-height: 265px;
+            max-height: 360px;
+            border-radius: 10px;
+        }
+
+        /* 2. Barra compacta de Recorrido Virtual y pasos justo debajo del mapa */
+        .mobile-tour-dock {
+            order: 2;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 6px;
+            width: 100%;
+            background: #101c15;
+            border: 1px solid #244030;
+            border-radius: 9px;
+            padding: 6px 8px;
+            flex-shrink: 0;
+        }
+
+        .mobile-tour-left {
+            display: flex;
+            align-items: center;
+            gap: 5px;
+            min-width: 0;
+        }
+
+        .mobile-btn-play,
+        .mobile-btn-pause {
+            display: inline-flex;
+            align-items: center;
+            gap: 5px;
+            padding: 6px 10px;
+            border-radius: 7px;
+            font-size: 11.5px;
+            font-weight: 800;
+            color: #ffffff;
+            cursor: pointer;
+            white-space: nowrap;
+        }
+
+        .mobile-btn-play {
+            background: linear-gradient(135deg, #0284c7 0%, #0369a1 100%);
+            border: 1px solid #38bdf8;
+            box-shadow: 0 2px 8px rgba(2, 132, 199, 0.35);
+        }
+
+        .mobile-btn-pause {
+            background: #b91c1c;
+            border: 1px solid #ef4444;
+        }
+
+        .mobile-btn-reset {
+            width: 30px;
+            height: 30px;
+            border-radius: 7px;
+            border: 1px solid #2c4a39;
+            background: #16261d;
+            color: #cbd5e1;
+            font-size: 14px;
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            cursor: pointer;
+            flex-shrink: 0;
+        }
+
+        .mobile-tour-right {
+            display: flex;
+            align-items: center;
+            gap: 4px;
+            flex-shrink: 0;
+        }
+
+        .mobile-step-btn {
+            width: 28px;
+            height: 28px;
+            border-radius: 6px;
+            border: 1px solid #2c4a39;
+            background: #16261d;
+            color: #f1f5f9;
+            font-size: 11px;
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            cursor: pointer;
+        }
+
+        .mobile-step-counter {
+            font-family: monospace;
+            font-size: 11px;
+            font-weight: 700;
+            color: #e2e8f0;
+            min-width: 40px;
+            text-align: center;
+        }
+
+        .mobile-photo-pill {
+            font-family: monospace;
+            font-size: 10px;
+            font-weight: 700;
+            color: #fdba74;
+            background: rgba(249, 115, 22, 0.14);
+            border: 1px solid rgba(249, 115, 22, 0.35);
+            border-radius: 5px;
+            padding: 3px 5px;
+            white-space: nowrap;
+        }
+
+        /* Ocultar tarjeta grande de voz de escritorio en modo móvil */
+        .actions-voice-card {
+            display: none;
+        }
+
+        /* 3. Perfil altimétrico a TODO el renglón */
+        .elevation-profile-card {
+            order: 3;
+            width: 100%;
+            flex: 0 0 auto;
+            height: 84px;
+            padding: 5px 10px;
+            border-radius: 9px;
+        }
+
+        .profile-header {
+            font-size: 9.5px;
+            margin-bottom: 3px;
+        }
+
+        .profile-coords-hint {
+            font-size: 8.5px;
+        }
+
+        /* 4. Fotografía y descripción del punto a TODO el ancho */
+        .photo-viewer-card {
+            order: 4;
+            width: 100%;
+            flex: 0 0 auto;
+            min-height: 0;
+            border-radius: 9px;
+            padding: 8px 10px;
+        }
+
+        .photo-desc-badge-text {
+            white-space: normal;
+            line-height: 1.3;
+        }
+
+        .photo-viewport-box {
+            min-height: 120px;
+            height: auto;
+            max-height: 240px;
+        }
+
+        .active-route-photo {
+            max-height: 228px;
+        }
+
+        .photo-empty-box {
+            padding: 14px 36px;
+        }
+
+        .photo-empty-icon {
+            font-size: 24px;
+        }
+
+        /* 5. Métricas técnicas y descripción en grid 2x2 sin desbordamiento */
+        .point-metrics-container {
+            order: 5;
+            width: 100%;
+            gap: 8px;
+        }
+
+        .metrics-row-top {
+            grid-template-columns: repeat(2, 1fr);
+            gap: 6px;
+        }
+
+        .metric-state {
+            grid-column: 1 / -1;
+        }
+
+        .metric-card {
+            min-height: 42px;
+            padding: 6px 9px;
+        }
+
+        .metric-lbl {
+            font-size: 8.5px;
+        }
+
+        .metric-val {
+            font-size: 11.5px;
+        }
+
+        .lightbox-toolbar {
+            flex-wrap: wrap;
+            gap: 6px;
+        }
+    }
+</style>
+
+@code {
+    [Parameter]
+    public RutaDetalleDesencriptadaDto? RutaDetalle { get; set; }
+
+    [Parameter]
+    public EventCallback OnClose { get; set; }
+
+    private string mapElementId = string.Empty;
+    private bool isLoadingMap = true;
+    private DotNetObjectReference<ModalDetalleRutaPopUp>? dotnetRef;
+
+    private List<PuntoRutaDto> puntosRuta = new();
+    private List<PuntoRutaDto> puntosConFoto = new();
+    private int selectedPointIndex = 0;
+    private PuntoRutaDto? selectedPunto;
+
+    // Recorrido Virtual con Voz
+    private bool isVirtualTourActive = false;
+    private System.Threading.CancellationTokenSource? tourCts;
+
+    // Zoom Lightbox
+    private bool mostrarModalZoom = false;
+    private string mensajeCopia = string.Empty;
+
+    // Datos calculados para el perfil altimétrico SVG
+    private string svgLinePath = string.Empty;
+    private string svgAreaPath = string.Empty;
+    private double minAlt = 0;
+    private double maxAlt = 100;
+
+    private string? _currentLoadedRutaId;
+
+    protected override void OnInitialized()
+    {
+        GenerarElementId();
+        CargarDatosDesdeParametro();
+    }
+
+    protected override async Task OnParametersSetAsync()
+    {
+        if (RutaDetalle?.Ruta?.Id != _currentLoadedRutaId)
+        {
+            GenerarElementId();
+            CargarDatosDesdeParametro();
+
+            if (!isLoadingMap && dotnetRef != null)
+            {
+                await JS.InvokeVoidAsync("LeafletInterop.initMap", mapElementId, RutaDetalle?.Traza, puntosRuta, dotnetRef);
+                if (puntosRuta.Count > 0)
+                {
+                    await JS.InvokeVoidAsync("LeafletInterop.selectPointByIndex", mapElementId, 0, puntosRuta);
+                }
+            }
+        }
+    }
+
+    private void GenerarElementId()
+    {
+        var cleanId = RutaDetalle?.Ruta?.Id ?? Guid.NewGuid().ToString("N");
+        mapElementId = $"map_popup_{cleanId}_{Guid.NewGuid():N}";
+    }
+
+    private void CargarDatosDesdeParametro()
+    {
+        if (RutaDetalle != null)
+        {
+            _currentLoadedRutaId = RutaDetalle.Ruta?.Id;
+            puntosRuta = RutaDetalle.Puntos ?? new();
+            NormalizarAltitudesYPuntos();
+
+            // Filtrar puntos con fotografía válida
+            puntosConFoto = puntosRuta.Where(p => !string.IsNullOrWhiteSpace(p.FotoPath)).ToList();
+
+            if (puntosRuta.Count > 0)
+            {
+                selectedPointIndex = 0;
+                selectedPunto = puntosRuta[0];
+            }
+            else
+            {
+                selectedPointIndex = 0;
+                selectedPunto = null;
+            }
+
+            CalcularPerfilAltimetricoSvg();
+        }
+    }
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (firstRender)
+        {
+            await Task.Delay(150);
+            dotnetRef = DotNetObjectReference.Create(this);
+            await JS.InvokeVoidAsync("LeafletInterop.initMap", mapElementId, RutaDetalle?.Traza, puntosRuta, dotnetRef);
+            isLoadingMap = false;
+            StateHasChanged();
+
+            if (puntosRuta.Count > 0)
+            {
+                await JS.InvokeVoidAsync("LeafletInterop.selectPointByIndex", mapElementId, 0, puntosRuta);
+            }
+        }
+    }
+
+    private void NormalizarAltitudesYPuntos()
+    {
+        if (puntosRuta.Count == 0) return;
+
+        // Si la distancia en la cabecera es 0 o no viene calculada, obtenerla con las coordenadas GPS reales
+        if (RutaDetalle?.Ruta != null)
+        {
+            if (RutaDetalle.Ruta.DistanciaKm <= 0.05 && puntosRuta.Count > 1)
+            {
+                double totalMetros = 0;
+                for (int i = 1; i < puntosRuta.Count; i++)
+                {
+                    totalMetros += CalcularDistanciaMetros(puntosRuta[i - 1].Latitud, puntosRuta[i - 1].Longitud, puntosRuta[i].Latitud, puntosRuta[i].Longitud);
+                }
+                if (totalMetros > 50)
+                {
+                    RutaDetalle.Ruta.DistanciaKm = Math.Round(totalMetros / 1000.0, 1);
+                }
+            }
+
+            // Si los desniveles son 0, calcularlos a partir de las altitudes de los puntos
+            double subidas = 0;
+            double bajadas = 0;
+            for (int i = 1; i < puntosRuta.Count; i++)
+            {
+                double diff = puntosRuta[i].Altitud - puntosRuta[i - 1].Altitud;
+                if (diff > 0) subidas += diff;
+                else bajadas += Math.Abs(diff);
+            }
+            if (RutaDetalle.Ruta.DesnivelPositivo <= 0 && subidas > 0)
+            {
+                RutaDetalle.Ruta.DesnivelPositivo = Math.Round(subidas, 0);
+            }
+            if ((RutaDetalle.Ruta.DesnivelNegativo == null || RutaDetalle.Ruta.DesnivelNegativo <= 0) && bajadas > 0)
+            {
+                RutaDetalle.Ruta.DesnivelNegativo = Math.Round(bajadas, 0);
+            }
+        }
+
+        bool todasCero = puntosRuta.All(p => p.Altitud <= 0);
+        if (todasCero && RutaDetalle?.Ruta != null)
+        {
+            double baseAlt = 500.0;
+            double desnivel = RutaDetalle.Ruta.DesnivelPositivo > 0 ? RutaDetalle.Ruta.DesnivelPositivo : 300.0;
+            int total = puntosRuta.Count;
+
+            for (int i = 0; i < total; i++)
+            {
+                double ratio = (double)i / Math.Max(1, total - 1);
+                double curva = Math.Sin(ratio * Math.PI);
+                puntosRuta[i].Altitud = Math.Round(baseAlt + (desnivel * curva), 1);
+            }
+        }
+    }
+
+    private void CalcularPerfilAltimetricoSvg()
+    {
+        if (puntosRuta.Count <= 1) return;
+
+        minAlt = puntosRuta.Min(p => p.Altitud);
+        maxAlt = puntosRuta.Max(p => p.Altitud);
+        if (Math.Abs(maxAlt - minAlt) < 5) maxAlt = minAlt + 50;
+
+        var pts = new List<string>();
+        for (int i = 0; i < puntosRuta.Count; i++)
+        {
+            double x = GetSvgX(i);
+            double y = GetSvgY(puntosRuta[i].Altitud);
+            pts.Add($"{x.ToString("0.0", System.Globalization.CultureInfo.InvariantCulture)},{y.ToString("0.0", System.Globalization.CultureInfo.InvariantCulture)}");
+        }
+
+        svgLinePath = "M " + string.Join(" L ", pts);
+        svgAreaPath = svgLinePath + " L 500,70 L 0,70 Z";
+    }
+
+    private double GetSvgX(int index)
+    {
+        if (puntosRuta.Count <= 1) return 0;
+        return (index / (double)(puntosRuta.Count - 1)) * 500.0;
+    }
+
+    private double GetSvgY(double altitud)
+    {
+        if (maxAlt <= minAlt) return 35.0;
+        double normalizado = (altitud - minAlt) / (maxAlt - minAlt);
+        return 60.0 - (normalizado * 45.0);
+    }
+
+    [JSInvokable]
+    public async Task OnPointSelectedFromMap(int index)
+    {
+        await SeleccionarPunto(index);
+        StateHasChanged();
+    }
+
+    private async Task SeleccionarPunto(int index)
+    {
+        if (index < 0 || index >= puntosRuta.Count) return;
+
+        selectedPointIndex = index;
+        selectedPunto = puntosRuta[index];
+
+        await JS.InvokeVoidAsync("LeafletInterop.selectPointByIndex", mapElementId, index, puntosRuta);
+    }
+
+    private async Task SeleccionarPuntoPorId(int id)
+    {
+        var idx = puntosRuta.FindIndex(p => p.Id == id);
+        if (idx >= 0)
+        {
+            await SeleccionarPunto(idx);
+        }
+    }
+
+    private async Task IrAPuntoSiguiente()
+    {
+        if (puntosRuta.Count == 0) return;
+        int next = (selectedPointIndex + 1) % puntosRuta.Count;
+        await SeleccionarPunto(next);
+    }
+
+    private async Task IrAPuntoAnterior()
+    {
+        if (puntosRuta.Count == 0) return;
+        int prev = (selectedPointIndex - 1 + puntosRuta.Count) % puntosRuta.Count;
+        await SeleccionarPunto(prev);
+    }
+
+    private async Task IrASiguienteFoto()
+    {
+        if (puntosConFoto.Count == 0) return;
+        var nextPhoto = puntosConFoto.FirstOrDefault(p => puntosRuta.IndexOf(p) > selectedPointIndex) ?? puntosConFoto[0];
+        var idx = puntosRuta.IndexOf(nextPhoto);
+        if (idx >= 0) await SeleccionarPunto(idx);
+    }
+
+    private int currentPhotoSubIndex
+    {
+        get
+        {
+            if (selectedPunto == null || puntosConFoto.Count == 0) return 0;
+            int idx = puntosConFoto.FindIndex(p => p.Id == selectedPunto.Id);
+            return idx >= 0 ? idx : 0;
+        }
+    }
+
+    // =========================================================================
+    // LÓGICA DE RECORRIDO VIRTUAL CON VOZ (Text-to-Speech)
+    // =========================================================================
+    private async Task IniciarRecorridoVirtual()
+    {
+        if (puntosRuta.Count == 0) return;
+        isVirtualTourActive = true;
+        tourCts = new System.Threading.CancellationTokenSource();
+        var token = tourCts.Token;
+
+        _ = Task.Run(async () =>
+        {
+            for (int i = selectedPointIndex; i < puntosRuta.Count; i++)
+            {
+                if (token.IsCancellationRequested) break;
+
+                var idx = i;
+                await InvokeAsync(async () =>
+                {
+                    await SeleccionarPunto(idx);
+                    StateHasChanged();
+
+                    var pt = puntosRuta[idx];
+                    bool tieneDesc = !string.IsNullOrWhiteSpace(pt.Descripcion) &&
+                                     !pt.Descripcion.Trim().Equals("Punto normal", StringComparison.OrdinalIgnoreCase) &&
+                                     !pt.Descripcion.Trim().Equals("punto de paso", StringComparison.OrdinalIgnoreCase);
+
+                    string frase;
+                    if (pt.Estado == 1 && !pt.EsFinRuta)
+                    {
+                        // Si es punto normal y no hay descripción solo menciona el número de punto; si hay descripción la menciona
+                        frase = tieneDesc ? $"Punto {idx + 1}: {pt.Descripcion}." : $"Punto {idx + 1}.";
+                    }
+                    else if (pt.EsFinRuta)
+                    {
+                        frase = $"Punto {idx + 1}: Fin de ruta. {(tieneDesc ? pt.Descripcion : "")}";
+                    }
+                    else
+                    {
+                        // Para puntos especiales (sitio de interés, bifurcación, peligro, etc.), mencionar la alerta y la descripción
+                        string estadoNom = GetEstadoNombre(pt.Estado, pt.EsFinRuta);
+                        frase = tieneDesc ? $"Punto {idx + 1}, {estadoNom}: {pt.Descripcion}." : $"Punto {idx + 1}, {estadoNom}.";
+                    }
+
+                    await JS.InvokeVoidAsync("LeafletInterop.speak", frase);
+                });
+
+                try
+                {
+                    await Task.Delay(4000, token);
+                }
+                catch (TaskCanceledException) { break; }
+            }
+
+            if (!token.IsCancellationRequested)
+            {
+                await InvokeAsync(async () =>
+                {
+                    await JS.InvokeVoidAsync("LeafletInterop.speak", "Has llegado al final de la ruta.");
+                    isVirtualTourActive = false;
+                    StateHasChanged();
+                });
+            }
+        }, token);
+    }
+
+    private async Task PausarRecorridoVirtual()
+    {
+        isVirtualTourActive = false;
+        tourCts?.Cancel();
+        await JS.InvokeVoidAsync("LeafletInterop.stopSpeaking");
+    }
+
+    private async Task ReiniciarRecorrido()
+    {
+        await PausarRecorridoVirtual();
+        await SeleccionarPunto(0);
+        await IniciarRecorridoVirtual();
+    }
+
+    // =========================================================================
+    // MODAL DE ZOOM Y COPIA DE IMAGEN
+    // =========================================================================
+    private void AbrirZoomFoto()
+    {
+        mensajeCopia = string.Empty;
+        mostrarModalZoom = true;
+    }
+
+    private void CerrarZoomFoto()
+    {
+        mostrarModalZoom = false;
+    }
+
+    private async Task CopiarFotoAlPortapapeles()
+    {
+        if (selectedPunto?.FotoPath == null) return;
+        try
+        {
+            var res = await JS.InvokeAsync<CopyResult>("LeafletInterop.copyImageToClipboard", selectedPunto.FotoPath);
+            mensajeCopia = res?.Message ?? "¡Foto copiada con éxito!";
+            StateHasChanged();
+
+            await Task.Delay(3000);
+            mensajeCopia = string.Empty;
+            StateHasChanged();
+        }
+        catch
+        {
+            mensajeCopia = "Enlace listo para copiar mediante clic derecho.";
+            StateHasChanged();
+        }
+    }
+
+    private record CopyResult(bool Success, string Message);
+
+    // =========================================================================
+    // CÁLCULOS TÉCNICOS ENTRE PUNTOS
+    // =========================================================================
+    private string distanciaAlSiguienteTexto
+    {
+        get
+        {
+            if (selectedPointIndex >= puntosRuta.Count - 1) return "Meta final";
+            var p1 = puntosRuta[selectedPointIndex];
+            var p2 = puntosRuta[selectedPointIndex + 1];
+            double metros = CalcularDistanciaMetros(p1.Latitud, p1.Longitud, p2.Latitud, p2.Longitud);
+            return metros >= 1000 ? $"{(metros / 1000.0):0.0} km" : $"{metros:0} m";
+        }
+    }
+
+    private string desnivelAlSiguienteTexto
+    {
+        get
+        {
+            if (selectedPointIndex >= puntosRuta.Count - 1) return "0 m (Fin)";
+            var p1 = puntosRuta[selectedPointIndex];
+            var p2 = puntosRuta[selectedPointIndex + 1];
+            double delta = p2.Altitud - p1.Altitud;
+            return delta > 0 ? $"+{delta:0} m ↗" : (delta < 0 ? $"{delta:0} m ↘" : "0 m →");
+        }
+    }
+
+    private double CalcularDistanciaMetros(double lat1, double lon1, double lat2, double lon2)
+    {
+        const double R = 6371000;
+        var dLat = (lat2 - lat1) * Math.PI / 180.0;
+        var dLon = (lon2 - lon1) * Math.PI / 180.0;
+        var a = Math.Sin(dLat / 2) * Math.Sin(dLat / 2) +
+                Math.Cos(lat1 * Math.PI / 180.0) * Math.Cos(lat2 * Math.PI / 180.0) *
+                Math.Sin(dLon / 2) * Math.Sin(dLon / 2);
+        var c = 2 * Math.Atan2(Math.Sqrt(a), Math.Sqrt(1 - a));
+        return R * c;
+    }
+
+    // =========================================================================
+    // COLORES Y FORMATO DE ESTADOS (PARIDAD 100% ANDROID)
+    // =========================================================================
+    private string GetEstadoColor(int estado, bool esFin)
+    {
+        if (esFin) return "#D32F2F";
+        return estado switch
+        {
+            1 => "#1976D2",
+            2 => "#2E7D32",
+            3 => "#5E35B1",
+            4 => "#8D6E63",
+            5 => "#FBC02D",
+            6 => "#D32F2F",
+            8 => "#607D8B",
+            9 => "#4E342E",
+            10 => "#E65100",
+            _ => "#1976D2"
+        };
+    }
+
+    private string GetEstadoNombre(int estado, bool esFin)
+    {
+        if (esFin) return "Fin de ruta";
+        return estado switch
+        {
+            1 => "Punto normal",
+            2 => "Sitio de interés",
+            3 => "Bifurcación",
+            4 => "Suelo flojo",
+            5 => "Cuidado / atención",
+            6 => "Peligro / alerta",
+            8 => "Acceso vehículo",
+            9 => "Refugio",
+            10 => "Comida / agua",
+            _ => "Punto normal"
+        };
+    }
+
+    private string GetEstadoIcon(int estado, bool esFin)
+    {
+        if (esFin) return "🏁";
+        return estado switch
+        {
+            1 => "📍",
+            2 => "📸",
+            3 => "🔀",
+            4 => "⚠️",
+            5 => "⚡",
+            6 => "💀",
+            8 => "🚙",
+            9 => "🏠",
+            10 => "🥪",
+            _ => "📍"
+        };
+    }
+
+    private string estadoColor => GetEstadoColor(selectedPunto?.Estado ?? 1, selectedPunto?.EsFinRuta ?? false);
+    private string estadoIcono => GetEstadoIcon(selectedPunto?.Estado ?? 1, selectedPunto?.EsFinRuta ?? false);
+    private string estadoNombre => GetEstadoNombre(selectedPunto?.Estado ?? 1, selectedPunto?.EsFinRuta ?? false);
+
+    private string estadoFondo
+    {
+        get
+        {
+            var c = estadoColor;
+            return c switch
+            {
+                "#1976D2" => "rgba(25, 118, 210, 0.18)",
+                "#2E7D32" => "rgba(46, 125, 50, 0.22)",
+                "#5E35B1" => "rgba(94, 53, 177, 0.22)",
+                "#8D6E63" => "rgba(141, 110, 99, 0.22)",
+                "#FBC02D" => "rgba(251, 192, 45, 0.22)",
+                "#D32F2F" => "rgba(211, 47, 47, 0.25)",
+                "#607D8B" => "rgba(96, 125, 139, 0.22)",
+                "#4E342E" => "rgba(78, 52, 46, 0.25)",
+                "#E65100" => "rgba(230, 81, 0, 0.22)",
+                _ => "rgba(25, 118, 210, 0.18)"
+            };
+        }
+    }
+
+    private bool mostrarGuiaNivel = false;
+
+    private void AbrirGuiaNivel()
+    {
+        mostrarGuiaNivel = true;
+    }
+
+    private void CerrarGuiaNivel()
+    {
+        mostrarGuiaNivel = false;
+    }
+
+    private async Task CerrarModal()
+    {
+        await PausarRecorridoVirtual();
+        await OnClose.InvokeAsync();
+    }
+
+    public async ValueTask DisposeAsync()
+    {
+        await PausarRecorridoVirtual();
+        try
+        {
+            await JS.InvokeVoidAsync("LeafletInterop.destroyMap", mapElementId);
+        }
+        catch { }
+        dotnetRef?.Dispose();
+    }
+}

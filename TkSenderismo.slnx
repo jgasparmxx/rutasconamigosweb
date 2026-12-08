@@ -1,0 +1,7 @@
+<Solution>
+  <Folder Name="/src/">
+    <Project Path="src/TkSenderismo.Client/TkSenderismo.Client.csproj" />
+    <Project Path="src/TkSenderismo.Shared/TkSenderismo.Shared.csproj" />
+    <Project Path="src/TkSenderismo.Web/TkSenderismo.Web.csproj" />
+  </Folder>
+</Solution>

@@ -1,0 +1,1472 @@
+@page "/portal"
+@rendermode @(new InteractiveWebAssemblyRenderMode(prerender: false))
+@inject AuthService Auth
+@inject HttpClient Http
+@inject NavigationManager Navigation
+@inject IJSRuntime JS
+
+<PageTitle>Portal del Senderista | Modo Consulta</PageTitle>
+
+@if (!isInitialized)
+{
+    <div class="py-5 text-center">
+        <span class="mono-tag">INICIALIZANDO SESIÓN SEGURA...</span>
+    </div>
+}
+else if (!Auth.IsAuthenticated)
+{
+    <div class="container py-5 text-center">
+        <div class="data-card max-w-500 mx-auto p-4">
+            <span class="mono-tag mb-3">AUTENTICACIÓN REQUERIDA</span>
+            <h3 class="text-white mt-2">SESIÓN NO INICIADA</h3>
+            <p class="text-secondary small mt-2">
+                Para consultar tus agrupaciones, mapas y bitácoras de salida debes identificarte con tu cuenta registrada.
+            </p>
+            <a href="/login" class="btn-mono mt-3">Ir al Inicio de Sesión</a>
+        </div>
+    </div>
+}
+else
+{
+    <ProtectedContent>
+        
+        <div class="portal-container container-fluid py-2">
+            <!-- Banner de Aviso Informativo al principio del Portal -->
+            <div class="portal-top-info-banner">
+                <span class="portal-top-info-icon" aria-hidden="true">📱</span>
+                <span class="portal-top-info-text">
+                    Este portal es solo informativo; para vivir la verdadera experiencia en el sendero, usa nuestra app móvil: siempre irás guiado e informado, y difícilmente te perderás.
+                </span>
+            </div>
+
+            <div class="portal-app-shell">
+                
+                <!-- =========================================================================
+                     COLUMNA IZQUIERDA: MENÚ OPERATIVO DE LA AGRUPACIÓN (APP SHELL)
+                     ========================================================================= -->
+                <aside class="portal-sidebar-nav">
+                    <!-- Ficha Identidad del Club (White-label) -->
+                    <div class="portal-club-card">
+                        <img src="@Auth.HeaderLogo" alt="@Auth.HeaderTitle" class="portal-club-logo" />
+                        <div class="portal-club-info">
+                            <span class="mono-tag" style="font-size: 9px; padding: 1px 5px;">MI AGRUPACIÓN</span>
+                            <h4 class="portal-club-name">@Auth.HeaderTitle</h4>
+                            <div class="portal-user-badge">
+                                <span class="portal-user-name">@Auth.CurrentSenderista?.Nombre</span>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Lista de Módulos Operativos -->
+                    <nav class="portal-menu-list">
+                        <button class="portal-menu-btn @(currentTab == "rutas" ? "active" : "")" @onclick='() => SetTab("rutas")'>
+                            <span class="portal-btn-icon">🗺️</span>
+                            <div class="portal-btn-content">
+                                <span class="portal-btn-title">Rutas del Club</span>
+                                <span class="portal-btn-subtitle">@rutas.Count rutas trazadas</span>
+                            </div>
+                        </button>
+
+                        <button class="portal-menu-btn @(currentTab == "salidas" ? "active" : "")" @onclick='() => SetTab("salidas")'>
+                            <span class="portal-btn-icon">📅</span>
+                            <div class="portal-btn-content">
+                                <span class="portal-btn-title">Calendario de Salidas</span>
+                                <span class="portal-btn-subtitle">Convocatorias y fechas</span>
+                            </div>
+                        </button>
+
+                        <button class="portal-menu-btn @(currentTab == "agrupacion" ? "active" : "")" @onclick='() => SetTab("agrupacion")'>
+                            <span class="portal-btn-icon">👥</span>
+                            <div class="portal-btn-content">
+                                <span class="portal-btn-title">Miembros del Club</span>
+                                <span class="portal-btn-subtitle">@miembros.Count compañeros</span>
+                            </div>
+                        </button>
+
+                        <button type="button" class="portal-menu-btn portal-menu-btn-report" @onclick="AbrirReporteFaltaPortal">
+                            <span class="portal-btn-icon">🛡️</span>
+                            <div class="portal-btn-content">
+                                <span class="portal-btn-title">Reportar una Falta</span>
+                                <span class="portal-btn-subtitle">Contenido, ruta o conducta</span>
+                            </div>
+                        </button>
+
+                        <div class="mt-auto pt-3 border-top border-secondary">
+                            <button class="btn-mono-outline w-100 text-center py-2" @onclick="HandleLogout">
+                                🚪 Cerrar Sesión
+                            </button>
+                        </div>
+                    </nav>
+                </aside>
+
+                <!-- =========================================================================
+                     COLUMNA DERECHA: ESPACIO DE TRABAJO (MÓDULO SELECCIONADO)
+                     ========================================================================= -->
+                <main class="portal-main-workspace">
+
+                <!-- Contenido de Pestañas -->
+                @if (currentTab == "rutas")
+                {
+                    <div class="tab-content-wrapper">
+                        <!-- Visor Pop-up Modal de Ruta y Estados de Senderismo (Sustituye la traza previa) -->
+                        @if (selectedRutaDetalle != null)
+                        {
+                            <ModalDetalleRutaPopUp @key="selectedRutaDetalle.Ruta?.Id" RutaDetalle="@selectedRutaDetalle" OnClose="CerrarDetalleRuta" />
+                        }
+
+                        <!-- Listado de Rutas -->
+                        <div class="data-card p-0">
+                            <div class="table-header-bar d-flex justify-content-between align-items-center">
+                                <span class="table-header-title">Listado de Rutas Disponibles</span>
+                                <span class="mono-tag">TOTAL: @rutas.Count</span>
+                            </div>
+
+                            @if (isLoadingData)
+                            {
+                                <div class="p-4 text-center text-secondary">
+                                    <span class="mono-tag">CARGANDO RUTAS DESDE POSTGREST...</span>
+                                </div>
+                            }
+                            else if (rutas.Count == 0)
+                            {
+                                <div class="p-4 text-center text-muted">
+                                    No se encontraron rutas asociadas en este momento.
+                                </div>
+                            }
+                            else
+                            {
+                                <div class="table-responsive">
+                                    <table class="rutas-matte-table">
+                                        <thead>
+                                            <tr>
+                                                <th style="width: 44%;">Ruta y Nota de Terreno</th>
+                                                <th style="width: 14%;">Distancia</th>
+                                                <th style="width: 16%;">Desnivel</th>
+                                                <th style="width: 10%; text-align: center;">Nivel</th>
+                                                <th style="width: 9%;">Club</th>
+                                                <th style="width: 7%; text-align: center;">Mapa</th>
+                                            </tr>
+                                        </thead>
+                                        <tbody>
+                                            @for (int i = 0; i < rutas.Count; i++)
+                                            {
+                                                var r = rutas[i];
+                                                var rowClass = (i % 2 == 0) ? "row-even" : "row-odd";
+                                                <tr class="@rowClass">
+                                                    <td class="col-route-name">
+                                                        <div class="route-title">@r.Nombre</div>
+                                                        <div class="route-author">
+                                                            <span class="route-author-icon">👤</span> @GetAutorRuta(r)
+                                                        </div>
+                                                        <div class="route-funny-phrase">
+                                                            <span class="quote-mark">“</span>@GetFraseDificultad(r)<span class="quote-mark">”</span>
+                                                        </div>
+                                                    </td>
+                                                    <td>
+                                                        <span class="route-metric">@r.DistanciaKm.ToString("0.00")</span> <span class="metric-unit">km</span>
+                                                    </td>
+                                                    <td>
+                                                        <span class="route-metric metric-ascent">+@r.DesnivelPositivo.ToString("0")m</span>
+                                                        @if (r.DesnivelNegativo.HasValue && r.DesnivelNegativo.Value > 0)
+                                                        {
+                                                            <span class="metric-descent"> / -@r.DesnivelNegativo.Value.ToString("0")m</span>
+                                                        }
+                                                    </td>
+                                                    <td style="text-align: center; white-space: nowrap;">
+                                                        <button type="button"
+                                                                class="badge-dificultad-icon badge-diff-clickable diff-@GetDificultadSlug(r.Dificultad)"
+                                                                title="Clic para ver características, ropa, avituallamiento y alimento ideal (@r.Dificultad)"
+                                                                @onclick="() => AbrirGuiaNivel(r.Dificultad, r.Nombre, r.DistanciaKm, r.DesnivelPositivo)">
+                                                            <span class="diff-icon">@GetDificultadIcon(r.Dificultad)</span>
+                                                            <span class="diff-label">@GetDificultadShort(r.Dificultad)</span>
+                                                            <span class="diff-info-cue" aria-hidden="true">ⓘ</span>
+                                                        </button>
+                                                    </td>
+                                                    <td class="text-secondary small">@(r.Agrupacion ?? "General")</td>
+                                                    <td style="text-align: center; white-space: nowrap;">
+                                                        <button class="btn-map-icon" title="Ver mapa y traza de @r.Nombre" @onclick="() => CargarDetalleRuta(r.Id)">
+                                                            🗺️
+                                                        </button>
+                                                    </td>
+                                                </tr>
+                                            }
+                                        </tbody>
+                                    </table>
+                                </div>
+                            }
+                        </div>
+                    </div>
+                }
+                else if (currentTab == "agrupacion")
+                {
+                    <div class="tab-content-wrapper">
+                        <div class="data-card p-4 mb-4">
+                            <span class="mono-tag mb-2">CLUB DE SENDERISMO ASIGNADO</span>
+                            <h3 class="text-white fw-bold mb-3">
+                                @(miAgrupacion?.Nombre ?? (Auth.CurrentSenderista?.IdAgrupacion ?? "Sin Agrupación Específica"))
+                            </h3>
+
+                            <div class="row g-3">
+                                <div class="col-md-6">
+                                    <div class="p-3 bg-surface-elevated rounded border border-subtle">
+                                        <div class="text-muted small">IDENTIFICADOR OFICIAL</div>
+                                        <div class="font-monospace text-white fw-bold">@(miAgrupacion?.IdAgrupacion ?? Auth.CurrentSenderista?.IdAgrupacion ?? "N/A")</div>
+                                    </div>
+                                </div>
+                                <div class="col-md-6">
+                                    <div class="p-3 bg-surface-elevated rounded border border-subtle">
+                                        <div class="text-muted small">RESPONSABLE TÉCNICO</div>
+                                        <div class="text-white">@(miAgrupacion?.Responsable ?? "Coordinación General")</div>
+                                    </div>
+                                </div>
+                                <div class="col-md-6">
+                                    <div class="p-3 bg-surface-elevated rounded border border-subtle">
+                                        <div class="text-muted small">CORREO DE CONTACTO</div>
+                                        <div class="text-white font-monospace">@(miAgrupacion?.Email ?? "No registrado")</div>
+                                    </div>
+                                </div>
+                                <div class="col-md-6">
+                                    <div class="p-3 bg-surface-elevated rounded border border-subtle">
+                                        <div class="text-muted small">TELÉFONO DE ASISTENCIA</div>
+                                        <div class="text-white font-monospace">@(miAgrupacion?.Telefono ?? "No registrado")</div>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+
+                        <!-- Listado de Miembros del Club -->
+                        <div class="data-card p-0">
+                            <div class="table-header-bar d-flex justify-content-between align-items-center">
+                                <span class="table-header-title">Miembros y Guías del Club</span>
+                                <span class="mono-tag">TOTAL: @miembros.Count</span>
+                            </div>
+
+                            @if (miembros.Count == 0)
+                            {
+                                <div class="p-4 text-center text-muted">
+                                    No se encontraron otros compañeros registrados en esta agrupación.
+                                </div>
+                            }
+                            else
+                            {
+                                <div class="table-responsive">
+                                    <table class="rutas-matte-table">
+                                        <thead>
+                                            <tr>
+                                                <th>Nombre</th>
+                                                <th>Rol en el Club</th>
+                                                <th>Teléfono</th>
+                                                <th>Tipo Sangre</th>
+                                                <th>Nivel</th>
+                                            </tr>
+                                        </thead>
+                                        <tbody>
+                                            @for (int i = 0; i < miembros.Count; i++)
+                                            {
+                                                var m = miembros[i];
+                                                var rowClass = (i % 2 == 0) ? "row-even" : "row-odd";
+                                                <tr class="@rowClass">
+                                                    <td style="font-weight: 500; color: #f0f4f1;">@m.Nombre</td>
+                                                    <td>
+                                                        <span class="badge @(m.Rol switch { "O" => "bg-warning text-dark", "A" => "bg-primary", "G" => "bg-success", _ => "bg-secondary" }) font-monospace" style="font-size: 10px;">
+                                                            @(m.Rol switch { "O" => "Dueño (Owner)", "A" => "Administrador", "G" => "Guía", _ => "Senderista" })
+                                                        </span>
+                                                    </td>
+                                                    <td class="font-monospace text-secondary" style="font-size: 11.5px;">@m.Telefono</td>
+                                                    <td><span class="mono-tag">@(m.TipoSangre ?? "N/D")</span></td>
+                                                    <td class="text-secondary small">@(m.NivelSenderista ?? "Intermedio")</td>
+                                                </tr>
+                                            }
+                                        </tbody>
+                                    </table>
+                                </div>
+                            }
+                        </div>
+                    </div>
+                }
+                else if (currentTab == "salidas")
+                {
+                    <div class="tab-content-wrapper">
+                        <!-- Cabecera de Módulo Informativo -->
+                        <div class="salidas-header-banner d-flex justify-content-between align-items-center flex-wrap gap-2 mb-3">
+                            <div>
+                                <span class="mono-tag">AGENDA DE CONVOCATORIAS</span>
+                                <h3 class="text-white fw-bold mb-0 mt-1">Calendario de Salidas</h3>
+                                <div class="text-secondary small">Salidas activas públicas, convocatorias de la asociación y tus fechas agendadas.</div>
+                            </div>
+                        </div>
+
+                        <!-- Barra de Pestañas / Filtros Rápidos -->
+                        <div class="salidas-filters-bar d-flex justify-content-between align-items-center flex-wrap gap-2 mb-4">
+                            <div class="d-flex align-items-center gap-2 flex-wrap">
+                                <button class="filter-pill @(salidasFilter == "ALL" ? "active" : "")" @onclick='() => SetSalidasFilter("ALL")'>
+                                    📢 Invitaciones (@GetCountSalidas("ALL"))
+                                </button>
+                                <button class="filter-pill @(salidasFilter == "MY_SALIDAS" ? "active" : "")" @onclick='() => SetSalidasFilter("MY_SALIDAS")'>
+                                    🎒 Mis Fechas de Salida (@GetCountSalidas("MY_SALIDAS"))
+                                </button>
+                                <button class="filter-pill @(salidasFilter == "HISTORY" ? "active" : "")" @onclick='() => SetSalidasFilter("HISTORY")'>
+                                    📜 Historial (@GetCountSalidas("HISTORY"))
+                                </button>
+                            </div>
+                            <div class="text-secondary small font-monospace">
+                                Mostrando: <strong class="text-white">@GetFilteredInvitaciones().Count</strong> salida(s)
+                            </div>
+                        </div>
+
+                        <!-- Lista / Grid de Tarjetas de Salida -->
+                        @{
+                            var listaSalidas = GetFilteredInvitaciones();
+                        }
+
+                        @if (listaSalidas.Count == 0)
+                        {
+                            <div class="data-card p-5 text-center text-muted">
+                                <div style="font-size: 34px;" class="mb-2">🏕️</div>
+                                <h5 class="text-white">No hay salidas registradas con este filtro.</h5>
+                                <p class="small text-secondary mb-3">
+                                    @(salidasFilter == "MY_SALIDAS" 
+                                        ? "Aún no tienes salidas agendadas. Entra a tu app móvil registrada en tu teléfono para aceptar invitaciones."
+                                        : "No hay convocatorias activas en este momento. Las salidas son programadas desde la aplicación de administración.")
+                                </p>
+                                @if (salidasFilter == "MY_SALIDAS")
+                                {
+                                    <button class="filter-pill active mx-auto" @onclick='() => SetSalidasFilter("ALL")'>
+                                        📢 Ver Invitaciones Disponibles
+                                    </button>
+                                }
+                            </div>
+                        }
+                        else
+                        {
+                            <div class="salidas-cards-grid">
+                                @foreach (var inv in listaSalidas)
+                                {
+                                    var ruta = rutas.FirstOrDefault(x => x.Id == inv.IdRuta);
+                                    var fechaSalida = inv.FechaSalidaParsed;
+                                    var isPast = inv.EsFinalizada;
+                                    var esMia = EsMiSalida(inv);
+
+                                    <div class="salida-card @(isPast ? "salida-past" : "") @(esMia && !isPast ? "salida-mine" : "")">
+                                        <div class="salida-card-header d-flex justify-content-between align-items-start gap-2">
+                                            <div class="flex-grow-1">
+                                                <!-- Indicativos: Pública vs De la Asociación + Nivel + Estado -->
+                                                <div class="d-flex align-items-center gap-2 flex-wrap mb-2">
+                                                    @if (inv.EsPublico)
+                                                    {
+                                                        <span class="badge-privacy badge-public" title="Salida pública abierta a todos los senderistas">🌐 PÚBLICA</span>
+                                                    }
+                                                    else
+                                                    {
+                                                        <span class="badge-privacy badge-association" title="Salida exclusiva de la agrupación">👥 DE LA AGRUPACIÓN</span>
+                                                    }
+
+                                                    <button type="button"
+                                                            class="badge-dificultad-icon badge-diff-clickable diff-@GetDificultadSlug(inv.Nivel)"
+                                                            title="Clic para ver características, ropa, avituallamiento y alimento ideal"
+                                                            @onclick="() => AbrirGuiaNivel(inv.Nivel, inv.NombreRuta ?? ruta?.Nombre, ruta?.DistanciaKm, ruta?.DesnivelPositivo)">
+                                                        <span class="diff-icon">@GetDificultadIcon(inv.Nivel)</span>
+                                                        <span class="diff-label">@(inv.Nivel ?? "INTERMEDIO")</span>
+                                                        <span class="diff-info-cue" aria-hidden="true">ⓘ</span>
+                                                    </button>
+
+                                                    @if (esMia && !isPast)
+                                                    {
+                                                        <span class="badge-my-salida">🎒 EN MIS SALIDAS</span>
+                                                    }
+
+                                                    @if (isPast)
+                                                    {
+                                                        <span class="badge bg-secondary" style="font-size: 9px;">CONCLUIDA</span>
+                                                    }
+                                                    else if (fechaSalida.HasValue)
+                                                    {
+                                                        <span class="badge-countdown">@GetCountdownText(fechaSalida.Value)</span>
+                                                    }
+                                                </div>
+
+                                                <!-- Fecha y Hora de Salida Destacada -->
+                                                <div class="salida-fecha-highlight mb-1">
+                                                    <span class="salida-fecha-icon">📅</span>
+                                                    <span class="salida-fecha-text">
+                                                        @(fechaSalida.HasValue ? fechaSalida.Value.ToString("dddd, dd 'de' MMMM yyyy • hh:mm tt", new System.Globalization.CultureInfo("es-ES")) : (inv.FechaHoraSalida ?? "Por definir"))
+                                                    </span>
+                                                </div>
+
+                                                <h4 class="salida-route-title mt-1">
+                                                    @(inv.NombreRuta ?? ruta?.Nombre ?? $"Ruta {inv.IdRuta}")
+                                                </h4>
+                                                <div class="salida-club-subtitle">
+                                                    Organiza: <strong>@(string.IsNullOrWhiteSpace(inv.NombreAgrupacion) ? (inv.EsPublico ? "Comunidad Abierta" : Auth.HeaderTitle) : inv.NombreAgrupacion)</strong>
+                                                </div>
+                                            </div>
+
+                                            <!-- Botones de Acción de Tarjeta (Ver mapa) -->
+                                            <div class="d-flex align-items-center gap-1">
+                                                @if (!string.IsNullOrWhiteSpace(inv.IdRuta))
+                                                {
+                                                    <button class="btn-card-action" title="Ver mapa y traza de la ruta" @onclick="() => CargarDetalleRuta(inv.IdRuta)">
+                                                        🗺️
+                                                    </button>
+                                                }
+                                            </div>
+                                        </div>
+
+                                        <!-- Datos Logísticos de la Convocatoria -->
+                                        <div class="salida-card-body mt-2">
+                                            <div class="salida-meta-grid">
+                                                <div class="salida-meta-item">
+                                                    <span class="meta-label">📍 PUNTO DE REUNIÓN:</span>
+                                                    <span class="meta-val">
+                                                        @(string.IsNullOrWhiteSpace(inv.PuntoReunion) ? "Punto acordado en app" : inv.PuntoReunion)
+                                                    </span>
+                                                </div>
+
+                                                @if (ruta != null)
+                                                {
+                                                    <div class="salida-meta-item">
+                                                        <span class="meta-label">📏 DISTANCIA Y ALTURA:</span>
+                                                        <span class="meta-val">
+                                                            @ruta.DistanciaKm.ToString("0.0") km • +@ruta.DesnivelPositivo.ToString("0")m
+                                                        </span>
+                                                    </div>
+                                                }
+
+                                                <div class="salida-meta-item">
+                                                    <span class="meta-label">💲 COOPERACIÓN / COSTO:</span>
+                                                    <span class="meta-val">
+                                                        @(inv.Costo > 0 ? $"${inv.Costo:0.00}" : (inv.CooperacionMinima > 0 ? $"${inv.CooperacionMinima:0.00}" : "Sin costo / Libre"))
+                                                    </span>
+                                                </div>
+
+                                                <div class="salida-meta-item">
+                                                    <span class="meta-label">📞 CONTACTO:</span>
+                                                    <span class="meta-val font-monospace">
+                                                        @(string.IsNullOrWhiteSpace(inv.Telefono) ? "Vía chat de la app" : inv.Telefono)
+                                                    </span>
+                                                </div>
+                                            </div>
+
+                                            @if (!string.IsNullOrWhiteSpace(inv.Comentario))
+                                            {
+                                                <div class="salida-comment-box mt-2">
+                                                    <span class="comment-icon">💬</span>
+                                                    <span>@inv.Comentario</span>
+                                                </div>
+                                            }
+                                        </div>
+
+                                        <!-- Footer de Tarjeta con botón de Seleccionar Fecha / Mis Fechas -->
+                                        <div class="salida-card-footer d-flex justify-content-between align-items-center flex-wrap gap-2 mt-3 pt-2 border-top border-secondary-subtle">
+                                            <div>
+                                                @if (!string.IsNullOrWhiteSpace(inv.FechaLimiteRegistro))
+                                                {
+                                                    <span class="text-secondary small font-monospace" style="font-size: 10px;">
+                                                        Cierre de registro: @FormatearFechaCorta(inv.FechaLimiteRegistro)
+                                                    </span>
+                                                }
+                                            </div>
+
+                                            <div class="d-flex align-items-center gap-2">
+                                                @if (!string.IsNullOrWhiteSpace(inv.LinkGoogleMaps))
+                                                {
+                                                    <a href="@inv.LinkGoogleMaps" target="_blank" rel="noopener noreferrer" class="btn-maps-link">
+                                                        📍 Maps
+                                                    </a>
+                                                }
+
+                                                @if (!isPast)
+                                                {
+                                                    @if (esMia)
+                                                    {
+                                                        <span class="badge-app-confirmada" title="Asistencia confirmada en tu aplicación móvil">
+                                                            ✅ Confirmada en tu App Móvil
+                                                        </span>
+                                                    }
+                                                    else
+                                                    {
+                                                        <div class="label-app-invitacion" title="Para aceptar esta invitación, hazlo desde la aplicación donde estás registrado">
+                                                            <span class="app-icon">📱</span>
+                                                            <span class="app-text">Para aceptar invitación, hazlo en tu app móvil</span>
+                                                        </div>
+                                                    }
+                                                }
+                                            </div>
+                                        </div>
+                                    </div>
+                                }
+                            </div>
+                        }
+                    </div>
+                }
+
+                </main> <!-- Cierre de portal-main-workspace -->
+            </div> <!-- Cierre de portal-app-shell -->
+        </div> <!-- Cierre de portal-container -->
+    </ProtectedContent>
+
+    @if (mostrarGuiaNivelPortal)
+    {
+        <ModalGuiaNivelPopUp Nivel="@guiaNivelSeleccionado"
+                             NombreRuta="@guiaNivelRutaNombre"
+                             DistanciaKm="@guiaNivelDistanciaKm"
+                             DesnivelPositivo="@guiaNivelDesnivel"
+                             OnClose="CerrarGuiaNivel" />
+    }
+
+    @if (mostrarReporteFaltaPortal)
+    {
+        <ReporteFaltaPanel IsModal="true"
+                           Origen="PORTAL"
+                           PrefillNombre="@Auth.CurrentSenderista?.Nombre"
+                           PrefillEmail="@Auth.CurrentSenderista?.Email"
+                           PrefillTelefono="@Auth.CurrentSenderista?.Telefono"
+                           PrefillIdAgrupacion="@Auth.CurrentSenderista?.IdAgrupacion"
+                           PrefillNombreAgrupacion="@miAgrupacion?.Nombre"
+                           OnClose="CerrarReporteFaltaPortal" />
+    }
+}
+
+@code {
+    private bool isInitialized = false;
+    private bool isLoadingData = false;
+    private string currentTab = "rutas";
+
+    private List<RutaDto> rutas = new();
+    private List<InvitacionDto> invitaciones = new();
+    private List<SenderistaDto> miembros = new();
+    private AgrupacionDto? miAgrupacion;
+    private RutaDetalleDesencriptadaDto? selectedRutaDetalle;
+
+    // Estado del popup de guía de nivel (ropa, avituallamiento, alimentación)
+    private bool mostrarGuiaNivelPortal = false;
+    private string? guiaNivelSeleccionado;
+    private string? guiaNivelRutaNombre;
+    private double? guiaNivelDistanciaKm;
+    private double? guiaNivelDesnivel;
+
+    private void AbrirGuiaNivel(string? nivel, string? nombreRuta, double? distanciaKm, double? desnivelPositivo)
+    {
+        guiaNivelSeleccionado = nivel;
+        guiaNivelRutaNombre = nombreRuta;
+        guiaNivelDistanciaKm = distanciaKm;
+        guiaNivelDesnivel = desnivelPositivo;
+        mostrarGuiaNivelPortal = true;
+    }
+
+    private void CerrarGuiaNivel()
+    {
+        mostrarGuiaNivelPortal = false;
+    }
+
+    private bool mostrarReporteFaltaPortal = false;
+
+    private void AbrirReporteFaltaPortal()
+    {
+        mostrarReporteFaltaPortal = true;
+    }
+
+    private void CerrarReporteFaltaPortal()
+    {
+        mostrarReporteFaltaPortal = false;
+    }
+
+    protected override async Task OnInitializedAsync()
+    {
+        await Auth.InitializeAsync();
+        isInitialized = true;
+
+        if (Auth.IsAuthenticated)
+        {
+            await CargarDatosPortal();
+        }
+    }
+
+    private void SetTab(string tab)
+    {
+        currentTab = tab;
+    }
+
+    private async Task CargarDatosPortal()
+    {
+        isLoadingData = true;
+        try
+        {
+            var user = Auth.CurrentSenderista!;
+            var rutasUrl = $"/api/private/rutas?email={Uri.EscapeDataString(user.Email)}&idAgrupacion={Uri.EscapeDataString(user.IdAgrupacion ?? "")}&rol={user.Rol}";
+
+            using var req = new HttpRequestMessage(HttpMethod.Get, rutasUrl);
+            req.Headers.Authorization = new System.Net.Http.Headers.AuthenticationHeaderValue("Bearer", Auth.Token);
+
+            var respRutas = await Http.SendAsync(req);
+            if (respRutas.IsSuccessStatusCode)
+            {
+                rutas = await respRutas.Content.ReadFromJsonAsync<List<RutaDto>>() ?? new();
+            }
+
+            // Invitaciones (Privadas de la agrupación y públicas)
+            var respInv = await Http.GetAsync("/api/private/invitaciones");
+            if (respInv.IsSuccessStatusCode)
+            {
+                invitaciones = await respInv.Content.ReadFromJsonAsync<List<InvitacionDto>>() ?? new();
+            }
+            else
+            {
+                var respPublic = await Http.GetAsync("/api/public/invitaciones");
+                if (respPublic.IsSuccessStatusCode)
+                {
+                    invitaciones = await respPublic.Content.ReadFromJsonAsync<List<InvitacionDto>>() ?? new();
+                }
+            }
+
+            // Enriquecer invitaciones con datos de la ruta asociada
+            foreach (var inv in invitaciones)
+            {
+                var r = rutas.FirstOrDefault(x => x.Id == inv.IdRuta);
+                if (r != null)
+                {
+                    inv.NombreRuta = r.Nombre;
+                    if (string.IsNullOrWhiteSpace(inv.Nivel))
+                        inv.Nivel = r.Dificultad;
+                }
+            }
+
+            // Participaciones del senderista en salidas (Mis Fechas de Salida)
+            var respPart = await Http.GetAsync($"/api/private/participantes?email={Uri.EscapeDataString(user.Email)}");
+            if (respPart.IsSuccessStatusCode)
+            {
+                var partes = await respPart.Content.ReadFromJsonAsync<List<ParticipanteInvitacionDto>>() ?? new();
+                misFechasSalidaIds = new HashSet<int>(partes.Select(p => p.IdInvitacion));
+            }
+
+            // Agrupación
+            var respGrupos = await Http.GetAsync("/api/public/agrupaciones");
+            if (respGrupos.IsSuccessStatusCode)
+            {
+                var grupos = await respGrupos.Content.ReadFromJsonAsync<List<AgrupacionDto>>() ?? new();
+                miAgrupacion = grupos.FirstOrDefault(g => g.IdAgrupacion == user.IdAgrupacion);
+            }
+
+            // Miembros del Club
+            if (!string.IsNullOrEmpty(user.IdAgrupacion))
+            {
+                var respMiembros = await Http.GetAsync($"/api/protected/miembros?idAgrupacion={Uri.EscapeDataString(user.IdAgrupacion)}");
+                if (respMiembros.IsSuccessStatusCode)
+                {
+                    miembros = await respMiembros.Content.ReadFromJsonAsync<List<SenderistaDto>>() ?? new();
+                }
+            }
+        }
+        catch (Exception ex)
+        {
+            Console.WriteLine($"Error al cargar datos del portal: {ex.Message}");
+        }
+        finally
+        {
+            isLoadingData = false;
+        }
+    }
+
+    private async Task CargarDetalleRuta(string idRuta)
+    {
+        selectedRutaDetalle = null; // Reiniciar estado para forzar montaje limpio del modal
+        StateHasChanged();
+        try
+        {
+            var resp = await Http.GetAsync($"/api/private/ruta-detalle/{Uri.EscapeDataString(idRuta)}");
+            if (resp.IsSuccessStatusCode)
+            {
+                selectedRutaDetalle = await resp.Content.ReadFromJsonAsync<RutaDetalleDesencriptadaDto>();
+                StateHasChanged();
+            }
+        }
+        catch (Exception ex)
+        {
+            Console.WriteLine($"Error al consultar detalle de ruta {idRuta}: {ex.Message}");
+        }
+    }
+
+    private void CerrarDetalleRuta()
+    {
+        selectedRutaDetalle = null;
+    }
+
+    private async Task HandleLogout()
+    {
+        await Auth.LogoutAsync();
+        Navigation.NavigateTo("/");
+    }
+
+    private async Task ExportTechnicalData()
+    {
+        if (!Auth.CanExport()) return;
+
+        var dataJson = System.Text.Json.JsonSerializer.Serialize(new
+        {
+            GeneradoPor = Auth.CurrentSenderista?.Email,
+            Rol = Auth.CurrentSenderista?.Rol,
+            FechaExportacionUtc = DateTime.UtcNow,
+            TotalRutas = rutas.Count,
+            Rutas = rutas.Select(r => new { r.Id, r.Nombre, r.DistanciaKm, r.DesnivelPositivo, r.Dificultad, r.Fecha })
+        }, new System.Text.Json.JsonSerializerOptions { WriteIndented = true });
+
+        var bytes = System.Text.Encoding.UTF8.GetBytes(dataJson);
+        var base64 = Convert.ToBase64String(bytes);
+
+        await JS.InvokeVoidAsync("eval", $@"
+            var link = document.createElement('a');
+            link.download = 'reporte_senderismo_{DateTime.UtcNow:yyyyMMdd_HHmm}.json';
+            link.href = 'data:application/json;base64,{base64}';
+            document.body.appendChild(link);
+            link.click();
+            document.body.removeChild(link);
+        ");
+    }
+
+    private string GetAutorRuta(RutaDto r)
+    {
+        if (!string.IsNullOrWhiteSpace(r.Descripcion))
+        {
+            var firstLine = r.Descripcion.Split(new[] { '\r', '\n' }, StringSplitOptions.RemoveEmptyEntries).FirstOrDefault()?.Trim() ?? string.Empty;
+            if (firstLine.StartsWith("autor", StringComparison.OrdinalIgnoreCase))
+            {
+                var clean = firstLine.Substring(5).TrimStart(' ', ';', ':', '-').Trim();
+                var commaIdx = clean.IndexOf(',');
+                if (commaIdx > 0)
+                    clean = clean.Substring(0, commaIdx).Trim();
+
+                if (!string.IsNullOrWhiteSpace(clean))
+                    return clean;
+            }
+            else if (!firstLine.Contains("Kms", StringComparison.OrdinalIgnoreCase) && !firstLine.Contains("Finalizada", StringComparison.OrdinalIgnoreCase))
+            {
+                return firstLine;
+            }
+        }
+
+        if (!string.IsNullOrWhiteSpace(r.EmailCreador))
+            return r.EmailCreador;
+
+        return "Club Senderismo";
+    }
+
+    private static readonly Dictionary<string, string[]> FrasesPorDificultad = new(StringComparer.OrdinalIgnoreCase)
+    {
+        ["PRINCIPIANTE"] = new[]
+        {
+            "Es fácil, hasta mi abuelita en pantuflas lo haría.",
+            "Paseo dominical: apto para ir comiendo helado.",
+            "Caminata ligera para respirar aire puro sin sufrir.",
+            "Ruta modo relax: cero estrés y pura naturaleza."
+        },
+        ["INTERMEDIO"] = new[]
+        {
+            "Tienes que entrenar, mi chavo, para poder terminarla.",
+            "Aquí ya se suda: lleva agüita y buen calzado.",
+            "Una subidita sabrosa que te recordará que tienes piernas.",
+            "El camino se pone interesante, no te me confíes."
+        },
+        ["EXPERTO"] = new[]
+        {
+            "Lleva suficiente agua y despídete de tus rodillas por una semana.",
+            "Terreno rudo: mañana tus piernas te van a pasar la factura.",
+            "Solo para senderistas con colmillo, buen pulso y bastones.",
+            "Pendiente demandante: prepara mente, cuerpo y electrolitos."
+        },
+        ["NIVEL DIOS"] = new[]
+        {
+            "Sólo para cabritos monteses y semidioses del Olimpo. ¡Buena suerte!",
+            "Si ves una luz brillante al final del sendero... ¡no vayas hacia ella!",
+            "Respira hondo, encomiéndate a los dioses y no mires abajo.",
+            "Nivel legendario: si la terminas, te ganas el respeto eterno de la montaña."
+        }
+    };
+
+    private string GetFraseDificultad(RutaDto r)
+    {
+        var nivel = r.Dificultad ?? "PRINCIPIANTE";
+        if (!FrasesPorDificultad.TryGetValue(nivel, out var lista))
+        {
+            if (nivel.Contains("DIOS", StringComparison.OrdinalIgnoreCase))
+                lista = FrasesPorDificultad["NIVEL DIOS"];
+            else if (nivel.Contains("EXPERTO", StringComparison.OrdinalIgnoreCase))
+                lista = FrasesPorDificultad["EXPERTO"];
+            else if (nivel.Contains("INTERMEDIO", StringComparison.OrdinalIgnoreCase))
+                lista = FrasesPorDificultad["INTERMEDIO"];
+            else
+                lista = FrasesPorDificultad["PRINCIPIANTE"];
+        }
+
+        var key = r.Id ?? r.Nombre ?? string.Empty;
+        var seed = Math.Abs(key.GetHashCode());
+        return lista[seed % lista.Length];
+    }
+
+    private string GetDificultadIcon(string? dificultad)
+    {
+        return dificultad?.Trim().ToUpperInvariant() switch
+        {
+            "PRINCIPIANTE" => "🟢",
+            "INTERMEDIO" => "🟡",
+            "EXPERTO" => "🔴",
+            "NIVEL DIOS" or "NIVEL_DIOS" => "🟣",
+            _ => "🟢"
+        };
+    }
+
+    private string GetDificultadShort(string? dificultad)
+    {
+        return dificultad?.Trim().ToUpperInvariant() switch
+        {
+            "PRINCIPIANTE" => "Fácil",
+            "INTERMEDIO" => "Media",
+            "EXPERTO" => "Experto",
+            "NIVEL DIOS" or "NIVEL_DIOS" => "Dios",
+            _ => dificultad ?? "Fácil"
+        };
+    }
+
+    private string GetDificultadSlug(string? dificultad)
+    {
+        return dificultad?.Trim().ToUpperInvariant() switch
+        {
+            "PRINCIPIANTE" => "principiante",
+            "INTERMEDIO" => "intermedio",
+            "EXPERTO" => "experto",
+            "NIVEL DIOS" or "NIVEL_DIOS" => "dios",
+            _ => "principiante"
+        };
+    }
+
+    // =========================================================================
+    // GESTIÓN DE CALENDARIO DE SALIDAS Y FECHAS AGENDADAS
+    // =========================================================================
+    private string salidasFilter = "ALL";
+    private HashSet<int> misFechasSalidaIds = new();
+    private bool isUpdatingParticipacion = false;
+
+    private void SetSalidasFilter(string filter)
+    {
+        salidasFilter = filter;
+    }
+
+    private bool EsMiSalida(InvitacionDto inv)
+    {
+        if (misFechasSalidaIds.Contains(inv.IdInvitacion)) return true;
+        if (Auth.CurrentSenderista != null && !string.IsNullOrWhiteSpace(Auth.CurrentSenderista.Telefono) && inv.Telefono == Auth.CurrentSenderista.Telefono) return true;
+        return false;
+    }
+
+    private int GetCountSalidas(string filter)
+    {
+        return filter switch
+        {
+            "ALL" => invitaciones.Count(x => !x.EsFinalizada),
+            "MY_SALIDAS" => invitaciones.Count(x => EsMiSalida(x) && !x.EsFinalizada),
+            "HISTORY" => invitaciones.Count(x => x.EsFinalizada),
+            _ => invitaciones.Count
+        };
+    }
+
+    private List<InvitacionDto> GetFilteredInvitaciones()
+    {
+        var list = invitaciones.AsEnumerable();
+
+        return salidasFilter switch
+        {
+            "MY_SALIDAS" => list.Where(x => EsMiSalida(x) && !x.EsFinalizada).OrderBy(x => x.FechaSalidaParsed).ToList(),
+            "HISTORY" => list.Where(x => x.EsFinalizada).OrderByDescending(x => x.FechaSalidaParsed).ToList(),
+            _ => list.Where(x => !x.EsFinalizada).OrderBy(x => x.FechaSalidaParsed).ToList()
+        };
+    }
+
+    private async Task ToggleSeleccionarFecha(InvitacionDto inv)
+    {
+        if (isUpdatingParticipacion || Auth.CurrentSenderista == null) return;
+        isUpdatingParticipacion = true;
+
+        try
+        {
+            var user = Auth.CurrentSenderista;
+            var yaSeleccionada = misFechasSalidaIds.Contains(inv.IdInvitacion);
+
+            if (yaSeleccionada)
+            {
+                var cancelDto = new ParticipanteInvitacionDto
+                {
+                    IdInvitacion = inv.IdInvitacion,
+                    EmailSenderista = user.Email
+                };
+                var resp = await Http.PostAsJsonAsync("/api/private/participantes/cancelar", cancelDto);
+                if (resp.IsSuccessStatusCode)
+                {
+                    misFechasSalidaIds.Remove(inv.IdInvitacion);
+                }
+            }
+            else
+            {
+                var addDto = new ParticipanteInvitacionDto
+                {
+                    IdInvitacion = inv.IdInvitacion,
+                    EmailSenderista = user.Email,
+                    TelefonoSenderista = user.Telefono
+                };
+                var resp = await Http.PostAsJsonAsync("/api/private/participantes/inscribir", addDto);
+                if (resp.IsSuccessStatusCode)
+                {
+                    misFechasSalidaIds.Add(inv.IdInvitacion);
+                }
+            }
+        }
+        catch (Exception ex)
+        {
+            Console.WriteLine($"Error al actualizar fecha de salida: {ex.Message}");
+        }
+        finally
+        {
+            isUpdatingParticipacion = false;
+        }
+    }
+
+    private string GetCountdownText(DateTime fechaSalida)
+    {
+        var diff = fechaSalida.Date - DateTime.Today;
+        if (diff.Days == 0) return "¡ES HOY!";
+        if (diff.Days == 1) return "Mañana";
+        if (diff.Days > 1) return $"En {diff.Days} días";
+        return "Finalizada";
+    }
+
+    private string FormatearFechaCorta(string isoStr)
+    {
+        if (DateTime.TryParse(isoStr, out var d))
+            return d.ToString("dd/MMM/yyyy HH:mm");
+        return isoStr;
+    }
+}
+
+<style>
+/* Banner informativo compacto al principio del Portal */
+.portal-top-info-banner {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    background: #14241b;
+    border: 1px solid #2b4537;
+    border-left: 3px solid #c4985b;
+    border-radius: 8px;
+    padding: 6px 12px;
+    margin-bottom: 10px;
+    color: #d6e4db;
+    box-shadow: 0 2px 8px rgba(0, 0, 0, 0.22);
+}
+
+.portal-top-info-icon {
+    font-size: 13.5px;
+    line-height: 1;
+    flex-shrink: 0;
+}
+
+.portal-top-info-text {
+    font-size: 11.5px;
+    font-weight: 400;
+    line-height: 1.35;
+    color: #d6e4db;
+}
+
+/* =========================================================================
+   ESTILOS COMPACTOS Y BICOLOR MATE PARA EL GRID DE RUTAS
+   ========================================================================= */
+
+.table-header-bar {
+    padding: 8px 14px;
+    background: #141c16;
+    border-bottom: 1px solid #233127;
+}
+
+.table-header-title {
+    font-size: 11.5px;
+    font-weight: 600;
+    letter-spacing: 0.5px;
+    text-transform: uppercase;
+    color: #CCD6CF;
+}
+
+.rutas-matte-table {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: 12px;
+}
+
+.rutas-matte-table thead tr {
+    background-color: #101612;
+    border-bottom: 1px solid #233127;
+}
+
+.rutas-matte-table th {
+    font-size: 10.5px;
+    font-weight: 600;
+    text-transform: uppercase;
+    letter-spacing: 0.5px;
+    color: #8fa395;
+    padding: 8px 12px;
+    border: none;
+}
+
+/* Renglones Bicolor Mate */
+.rutas-matte-table tbody tr.row-even {
+    background-color: #17221a; /* Verde bosque oscuro mate */
+}
+
+.rutas-matte-table tbody tr.row-odd {
+    background-color: #121814; /* Carbón oscuro mate */
+}
+
+.rutas-matte-table tbody tr:hover {
+    background-color: #1f2f24 !important;
+}
+
+.rutas-matte-table td {
+    padding: 8px 12px;
+    vertical-align: middle;
+    border-bottom: 1px solid #1e2820;
+    color: #dbe4dd;
+}
+
+/* Columna Ruta y Nota de Terreno: Altura Variable */
+.col-route-name {
+    min-width: 220px;
+    vertical-align: top !important;
+    padding-top: 8px !important;
+    padding-bottom: 8px !important;
+}
+
+.route-title {
+    font-size: 13px;
+    font-weight: 500;
+    color: #f2f7f3;
+    line-height: 1.25;
+    text-transform: capitalize;
+}
+
+.route-author {
+    font-size: 10.5px;
+    color: #9cb5a3;
+    margin-top: 2px;
+    display: flex;
+    align-items: center;
+    gap: 4px;
+}
+
+.route-author-icon {
+    font-size: 10px;
+    opacity: 0.85;
+}
+
+.route-funny-phrase {
+    font-size: 10.5px;
+    color: #d8cba7;
+    font-style: italic;
+    line-height: 1.35;
+    margin-top: 3px;
+    white-space: normal; /* Altura variable según longitud */
+    word-break: break-word;
+}
+
+.quote-mark {
+    color: #b5a482;
+    font-weight: bold;
+}
+
+.route-metric {
+    font-family: var(--font-mono, monospace);
+    font-size: 12px;
+    color: #e6eee8;
+    font-weight: 600;
+}
+
+.metric-unit {
+    font-size: 10.5px;
+    color: #8fa395;
+}
+
+.metric-ascent {
+    color: #4ade80;
+}
+
+.metric-descent {
+    color: #94a3b8;
+    font-size: 11px;
+}
+
+/* Botón Icono Mapa Limpio y Compacto */
+.btn-map-icon {
+    background: #1c2820;
+    border: 1px solid #2f4536;
+    border-radius: 6px;
+    width: 30px;
+    height: 30px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 13.5px;
+    cursor: pointer;
+    transition: all 0.15s ease;
+    padding: 0;
+    color: #ffffff;
+}
+
+.btn-map-icon:hover {
+    background: #2a3d31;
+    border-color: #4e735a;
+    transform: scale(1.08);
+}
+
+/* Badges de Dificultad Compactos con Ícono */
+.badge-dificultad-icon {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    font-size: 10.5px;
+    font-weight: 600;
+    padding: 3px 8px;
+    border-radius: 4px;
+    cursor: default;
+    font-family: var(--font-mono, monospace);
+    letter-spacing: 0.3px;
+}
+
+.badge-diff-clickable {
+    cursor: pointer;
+    transition: transform 0.14s ease, filter 0.14s ease, box-shadow 0.14s ease;
+}
+
+.badge-diff-clickable:hover {
+    transform: translateY(-1px);
+    filter: brightness(1.18);
+    box-shadow: 0 2px 8px rgba(0, 0, 0, 0.35);
+}
+
+.diff-info-cue {
+    font-size: 9.5px;
+    opacity: 0.8;
+    margin-left: 1px;
+}
+
+.diff-icon {
+    font-size: 11px;
+    line-height: 1;
+}
+
+.diff-label {
+    font-size: 10px;
+    text-transform: uppercase;
+}
+
+.badge-dificultad-icon.diff-principiante {
+    color: #4ade80;
+    background-color: #122818;
+    border: 1px solid #1e4d29;
+}
+
+.badge-dificultad-icon.diff-intermedio {
+    color: #fbbf24;
+    background-color: #261c0c;
+    border: 1px solid #4d3615;
+}
+
+.badge-dificultad-icon.diff-experto {
+    color: #f87171;
+    background-color: #281113;
+    border: 1px solid #521d23;
+}
+
+.badge-dificultad-icon.diff-dios {
+    color: #c084fc;
+    background-color: #21112d;
+    border: 1px solid #4a1f63;
+}
+
+/* =========================================================================
+   ESTILOS CALENDARIO Y CONVOCATORIAS (AGENDA UNIFICADA)
+   ========================================================================= */
+
+.salidas-header-banner {
+    padding: 12px 16px;
+    background: #141c16;
+    border: 1px solid #233127;
+    border-radius: 8px;
+}
+
+.salidas-filters-bar {
+    background: #141c16;
+    border: 1px solid #233127;
+    border-radius: 8px;
+    padding: 10px 14px;
+}
+
+.filter-pill {
+    background: #1b261e;
+    border: 1px solid #28392d;
+    color: #9eb5a5;
+    font-size: 11.5px;
+    padding: 5px 13px;
+    border-radius: 20px;
+    cursor: pointer;
+    transition: all 0.15s ease;
+}
+
+.filter-pill:hover {
+    background: #25362a;
+    color: #ffffff;
+}
+
+.filter-pill.active {
+    background: #22c55e;
+    color: #0b1a0f;
+    font-weight: 700;
+    border-color: #22c55e;
+}
+
+.salidas-cards-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(430px, 1fr));
+    gap: 16px;
+}
+
+.salida-card {
+    background: #162019;
+    border: 1px solid #25362a;
+    border-radius: 10px;
+    padding: 16px;
+    transition: all 0.2s ease;
+    display: flex;
+    flex-direction: column;
+}
+
+.salida-card:hover {
+    border-color: #3b5441;
+    box-shadow: 0 4px 16px rgba(0, 0, 0, 0.4);
+}
+
+.salida-card.salida-past {
+    opacity: 0.65;
+    background: #111713;
+}
+
+.salida-card.salida-mine {
+    border-color: #059669;
+    background: #132218;
+    box-shadow: 0 4px 16px rgba(5, 150, 105, 0.12);
+}
+
+.salida-route-title {
+    font-size: 15px;
+    font-weight: 600;
+    color: #ffffff;
+    margin: 4px 0 2px 0;
+    text-transform: capitalize;
+}
+
+.salida-club-subtitle {
+    font-size: 11px;
+    color: #8da494;
+}
+
+.salida-fecha-highlight {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    font-size: 13.5px;
+    font-weight: 700;
+    color: #6ee7b7;
+    font-family: var(--font-mono, monospace);
+    text-transform: capitalize;
+}
+
+.salida-fecha-icon {
+    font-size: 14px;
+}
+
+.badge-privacy {
+    font-size: 9.5px;
+    font-weight: 700;
+    padding: 2px 7px;
+    border-radius: 4px;
+    font-family: var(--font-mono, monospace);
+}
+
+.badge-public {
+    background: #14331e;
+    color: #4ade80;
+    border: 1px solid #22c55e44;
+}
+
+.badge-association {
+    background: #1a2333;
+    color: #93c5fd;
+    border: 1px solid #2563eb55;
+}
+
+.badge-my-salida {
+    background: #064e3b;
+    color: #a7f3d0;
+    border: 1px solid #059669;
+    font-size: 9.5px;
+    font-weight: 700;
+    padding: 2px 7px;
+    border-radius: 4px;
+    font-family: var(--font-mono, monospace);
+}
+
+.label-app-invitacion {
+    display: inline-flex;
+    align-items: center;
+    gap: 7px;
+    background: linear-gradient(135deg, #f97316 0%, #ea580c 100%);
+    color: #ffffff;
+    font-size: 11.5px;
+    font-weight: 700;
+    padding: 6px 14px;
+    border-radius: 6px;
+    box-shadow: 0 2px 10px rgba(234, 88, 12, 0.45);
+    letter-spacing: 0.2px;
+    white-space: nowrap;
+    border: 1px solid rgba(255, 255, 255, 0.25);
+    transition: transform 0.15s ease;
+}
+
+.label-app-invitacion:hover {
+    transform: translateY(-1px);
+    box-shadow: 0 4px 14px rgba(234, 88, 12, 0.55);
+}
+
+.label-app-invitacion .app-icon {
+    font-size: 15px;
+    line-height: 1;
+}
+
+.badge-app-confirmada {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    background: #064e3b;
+    color: #a7f3d0;
+    border: 1px solid #059669;
+    font-size: 11px;
+    font-weight: 700;
+    padding: 5px 12px;
+    border-radius: 6px;
+    white-space: nowrap;
+}
+
+.badge-countdown {
+    background: #2b2210;
+    color: #fbbf24;
+    border: 1px solid #f59e0b44;
+    font-size: 9px;
+    font-weight: 700;
+    padding: 2px 6px;
+    border-radius: 4px;
+}
+
+.salida-meta-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+    gap: 8px;
+    background: #111813;
+    border: 1px solid #1e2b21;
+    border-radius: 6px;
+    padding: 10px;
+}
+
+.salida-meta-item {
+    font-size: 11.5px;
+}
+
+.meta-label {
+    font-size: 10px;
+    font-weight: 700;
+    color: #7b9383;
+    display: block;
+    margin-bottom: 1px;
+}
+
+.meta-val {
+    color: #e5ece6;
+    font-weight: 500;
+}
+
+.salida-comment-box {
+    background: #141b15;
+    border-left: 3px solid #d2c2a4;
+    padding: 6px 10px;
+    font-size: 11px;
+    color: #d8cba7;
+    font-style: italic;
+    border-radius: 0 4px 4px 0;
+}
+
+.btn-card-action {
+    background: #1d2a20;
+    border: 1px solid #2e4333;
+    border-radius: 6px;
+    width: 32px;
+    height: 32px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    cursor: pointer;
+    font-size: 14px;
+}
+
+.btn-card-action:hover {
+    background: #2c4032;
+    transform: scale(1.05);
+}
+
+.btn-card-delete:hover {
+    background: #3d1c1c;
+    border-color: #662626;
+}
+
+.btn-maps-link {
+    background: #15291d;
+    border: 1px solid #254a32;
+    color: #86efac;
+    font-size: 11px;
+    padding: 4px 10px;
+    border-radius: 5px;
+    text-decoration: none;
+    font-weight: 500;
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+}
+
+.btn-maps-link:hover {
+    background: #1c3c29;
+    color: #bbf7d0;
+}
+
+.btn-view-route {
+    background: #1e2820;
+    border: 1px solid #334a38;
+    color: #d1ded5;
+    font-size: 11px;
+    padding: 4px 10px;
+    border-radius: 5px;
+    cursor: pointer;
+}
+
+.btn-view-route:hover {
+    background: #2a3a2e;
+}
+
+/* Adaptabilidad Móvil */
+@@media (max-width: 860px) {
+    .salidas-cards-grid {
+        grid-template-columns: 1fr;
+    }
+}
+</style>

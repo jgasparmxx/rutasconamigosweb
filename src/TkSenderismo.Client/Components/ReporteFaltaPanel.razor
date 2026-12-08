@@ -1,0 +1,1126 @@
+@namespace TkSenderismo.Client.Components
+@using System.Net.Http.Json
+@using Microsoft.AspNetCore.Components.Forms
+@using TkSenderismo.Shared.Models
+@inject IJSRuntime JS
+@inject IServiceProvider Services
+
+@if (IsModal)
+{
+    <div class="rep-modal-backdrop" @onclick="CerrarSiNoOcupado">
+        <div class="rep-panel-shell rep-mode-modal" @onclick:stopPropagation="true" role="dialog" aria-modal="true" aria-labelledby="repMainTitle">
+            @RenderContenido()
+        </div>
+    </div>
+}
+else
+{
+    <div class="rep-standalone-wrapper">
+        <div class="rep-panel-shell rep-mode-page" role="region" aria-labelledby="repMainTitle">
+            @RenderContenido()
+        </div>
+    </div>
+}
+
+@code {
+    [Parameter] public bool IsModal { get; set; } = true;
+    [Parameter] public EventCallback OnClose { get; set; }
+    [Parameter] public string Origen { get; set; } = "WEB";
+
+    // Prefill opcional (cuando el senderista abre el reporte desde el Portal)
+    [Parameter] public string? PrefillNombre { get; set; }
+    [Parameter] public string? PrefillEmail { get; set; }
+    [Parameter] public string? PrefillTelefono { get; set; }
+    [Parameter] public string? PrefillIdAgrupacion { get; set; }
+    [Parameter] public string? PrefillNombreAgrupacion { get; set; }
+
+    // Delegados opcionales para InteractiveServer (Home / Reportar); si son null, usa HttpClient (WASM Portal)
+    [Parameter] public Func<Task<List<AgrupacionDto>>>? OnCargarAgrupaciones { get; set; }
+    [Parameter] public Func<CrearReporteFaltaRequest, Task<CrearReporteFaltaResponse>>? OnRegistrarReporte { get; set; }
+
+    private const string UrlTerminos = "https://jgasparmxx.github.io/tkssenderismo-docs/";
+    private const long MaxEvidenciaBytes = 2 * 1024 * 1024;
+
+    private int pasoActual = 1; // 1 = Falta, 2 = Datos reportante, 3 = Comprobante Folio
+
+    private List<AgrupacionDto> agrupaciones = new();
+    private bool agrupacionesCargadas = false;
+
+    // Campos Paso 1
+    private string tipoFalta = "FOTOS_PERSONAS";
+    private string fechaDescubrimiento = DateTime.Today.ToString("yyyy-MM-dd");
+    private string agrupacionSeleccionadaId = "__NO_SE__";
+    private string agrupacionOtraTexto = string.Empty;
+    private string rutaReferencia = string.Empty;
+    private string puntoReferencia = string.Empty;
+    private string accionSolicitada = "ELIMINAR_IMAGEN";
+    private string descripcionFalta = string.Empty;
+
+    // Evidencia opcional
+    private string? evidenciaDataUri;
+    private string? evidenciaBase64Raw;
+    private string evidenciaFileName = string.Empty;
+    private string? evidenciaError;
+
+    // Campos Paso 2 (Reportante)
+    private string reportanteNombre = string.Empty;
+    private string reportanteEmail = string.Empty;
+    private string reportanteTelefono = string.Empty;
+    private bool esPropietarioTerreno = false;
+
+    // Estado envío y confirmación
+    private bool isSubmitting = false;
+    private string? errorMensaje;
+    private CrearReporteFaltaResponse? resultadoExito;
+    private bool folioCopiado = false;
+
+    protected override async Task OnInitializedAsync()
+    {
+        if (!string.IsNullOrWhiteSpace(PrefillNombre)) reportanteNombre = PrefillNombre;
+        if (!string.IsNullOrWhiteSpace(PrefillEmail)) reportanteEmail = PrefillEmail;
+        if (!string.IsNullOrWhiteSpace(PrefillTelefono)) reportanteTelefono = PrefillTelefono;
+        if (!string.IsNullOrWhiteSpace(PrefillIdAgrupacion)) agrupacionSeleccionadaId = PrefillIdAgrupacion;
+
+        await CargarAgrupacionesAsync();
+    }
+
+    private async Task CargarAgrupacionesAsync()
+    {
+        if (agrupacionesCargadas) return;
+        try
+        {
+            if (OnCargarAgrupaciones != null)
+            {
+                agrupaciones = await OnCargarAgrupaciones();
+            }
+            else
+            {
+                var http = Services.GetService(typeof(HttpClient)) as HttpClient;
+                if (http != null)
+                {
+                    var resp = await http.GetAsync("/api/public/agrupaciones");
+                    if (resp.IsSuccessStatusCode)
+                    {
+                        agrupaciones = await resp.Content.ReadFromJsonAsync<List<AgrupacionDto>>() ?? new();
+                    }
+                }
+            }
+        }
+        catch (Exception ex)
+        {
+            Console.WriteLine($"No se pudieron cargar agrupaciones para reporte: {ex.Message}");
+        }
+        finally
+        {
+            agrupacionesCargadas = true;
+        }
+    }
+
+    private TipoFaltaOpcion? TipoFaltaActual =>
+        ReporteFaltaCatalogo.TiposFalta.FirstOrDefault(t => t.Codigo == tipoFalta);
+
+    private void ContinuarAPaso2()
+    {
+        errorMensaje = null;
+
+        if (string.IsNullOrWhiteSpace(tipoFalta))
+        {
+            errorMensaje = "Selecciona el tipo de falta que deseas reportar.";
+            return;
+        }
+
+        if (!DateOnly.TryParse(fechaDescubrimiento, out var fecha) || fecha > DateOnly.FromDateTime(DateTime.Today.AddDays(1)))
+        {
+            errorMensaje = "Selecciona una fecha válida en la que descubriste la falta (no puede ser futura).";
+            return;
+        }
+
+        if (agrupacionSeleccionadaId == "__OTRA__" && string.IsNullOrWhiteSpace(agrupacionOtraTexto))
+        {
+            errorMensaje = "Indica el nombre de la agrupación o selecciona 'No sé / Ruta pública'.";
+            return;
+        }
+
+        if (string.IsNullOrWhiteSpace(rutaReferencia) || rutaReferencia.Trim().Length < 3)
+        {
+            errorMensaje = "Ingresa el nombre de la ruta o una referencia clara para poder ubicarla.";
+            return;
+        }
+
+        if (string.IsNullOrWhiteSpace(descripcionFalta) || descripcionFalta.Trim().Length < 10)
+        {
+            errorMensaje = "Describe brevemente qué estás reportando (mínimo 10 caracteres).";
+            return;
+        }
+
+        pasoActual = 2;
+    }
+
+    private void VolverAPaso1()
+    {
+        errorMensaje = null;
+        pasoActual = 1;
+    }
+
+    private async Task OnEvidenciaSelectedAsync(InputFileChangeEventArgs e)
+    {
+        evidenciaError = null;
+        var file = e.File;
+        if (file == null) return;
+
+        var allowed = new[] { "image/png", "image/jpeg", "image/jpg", "image/webp" };
+        if (!allowed.Contains(file.ContentType, StringComparer.OrdinalIgnoreCase))
+        {
+            evidenciaError = "Formato no soportado. Usa PNG, JPG o WebP.";
+            return;
+        }
+
+        if (file.Size > MaxEvidenciaBytes)
+        {
+            evidenciaError = "La imagen supera los 2 MB permitidos.";
+            return;
+        }
+
+        try
+        {
+            using var stream = file.OpenReadStream(MaxEvidenciaBytes);
+            using var ms = new MemoryStream();
+            await stream.CopyToAsync(ms);
+            var bytes = ms.ToArray();
+
+            evidenciaBase64Raw = Convert.ToBase64String(bytes);
+            evidenciaDataUri = $"data:{file.ContentType};base64,{evidenciaBase64Raw}";
+            evidenciaFileName = file.Name;
+        }
+        catch (Exception ex)
+        {
+            evidenciaError = $"No se pudo leer la imagen: {ex.Message}";
+        }
+    }
+
+    private void QuitarEvidencia()
+    {
+        evidenciaDataUri = null;
+        evidenciaBase64Raw = null;
+        evidenciaFileName = string.Empty;
+        evidenciaError = null;
+    }
+
+    private async Task EnviarReporteAsync()
+    {
+        errorMensaje = null;
+
+        if (string.IsNullOrWhiteSpace(reportanteNombre) || reportanteNombre.Trim().Length < 3)
+        {
+            errorMensaje = "Ingresa tu nombre completo.";
+            return;
+        }
+
+        if (string.IsNullOrWhiteSpace(reportanteEmail) || !reportanteEmail.Contains('@') || !reportanteEmail.Contains('.'))
+        {
+            errorMensaje = "Ingresa un correo electrónico válido para notificarte la resolución.";
+            return;
+        }
+
+        var digitosTel = new string((reportanteTelefono ?? string.Empty).Where(char.IsDigit).ToArray());
+        if (string.IsNullOrWhiteSpace(reportanteTelefono) || digitosTel.Length < 10)
+        {
+            errorMensaje = "El teléfono es obligatorio (ingresa al menos 10 dígitos válidos).";
+            return;
+        }
+
+        isSubmitting = true;
+        StateHasChanged();
+
+        try
+        {
+            string? idAgrupRef = null;
+            string agrupRefTexto;
+
+            if (agrupacionSeleccionadaId == "__NO_SE__")
+            {
+                agrupRefTexto = "No especificada / Ruta pública";
+            }
+            else if (agrupacionSeleccionadaId == "__OTRA__")
+            {
+                agrupRefTexto = agrupacionOtraTexto.Trim();
+            }
+            else
+            {
+                idAgrupRef = agrupacionSeleccionadaId;
+                var found = agrupaciones.FirstOrDefault(a => a.IdAgrupacion == agrupacionSeleccionadaId);
+                agrupRefTexto = found?.Nombre ?? PrefillNombreAgrupacion ?? agrupacionSeleccionadaId;
+            }
+
+            var req = new CrearReporteFaltaRequest
+            {
+                ReportanteNombre = reportanteNombre.Trim(),
+                ReportanteEmail = reportanteEmail.Trim().ToLowerInvariant(),
+                ReportanteTelefono = reportanteTelefono.Trim(),
+                EsPropietarioTerreno = esPropietarioTerreno,
+                Origen = Origen,
+                FechaDescubrimiento = fechaDescubrimiento,
+                IdAgrupacionReferencia = idAgrupRef,
+                AgrupacionReferencia = agrupRefTexto,
+                RutaReferencia = rutaReferencia.Trim(),
+                PuntoReferencia = string.IsNullOrWhiteSpace(puntoReferencia) ? null : puntoReferencia.Trim(),
+                TipoFalta = tipoFalta,
+                DescripcionFalta = descripcionFalta.Trim(),
+                AccionSolicitada = accionSolicitada,
+                EvidenciaBase64 = evidenciaBase64Raw
+            };
+
+            CrearReporteFaltaResponse resp;
+            if (OnRegistrarReporte != null)
+            {
+                resp = await OnRegistrarReporte(req);
+            }
+            else
+            {
+                var http = Services.GetService(typeof(HttpClient)) as HttpClient;
+                if (http == null)
+                {
+                    errorMensaje = "No hay servicio de conexión disponible.";
+                    return;
+                }
+
+                var httpResp = await http.PostAsJsonAsync("/api/public/reportes-falta", req);
+                resp = await httpResp.Content.ReadFromJsonAsync<CrearReporteFaltaResponse>()
+                       ?? new CrearReporteFaltaResponse { Success = false, Mensaje = "No se pudo procesar la respuesta del servidor." };
+            }
+
+            if (!resp.Success)
+            {
+                errorMensaje = resp.Mensaje;
+                return;
+            }
+
+            resultadoExito = resp;
+            pasoActual = 3;
+        }
+        catch (Exception ex)
+        {
+            errorMensaje = $"Error al enviar el reporte: {ex.Message}";
+        }
+        finally
+        {
+            isSubmitting = false;
+            StateHasChanged();
+        }
+    }
+
+    private async Task CopiarFolioAsync()
+    {
+        if (string.IsNullOrWhiteSpace(resultadoExito?.Folio)) return;
+        try
+        {
+            await JS.InvokeVoidAsync("navigator.clipboard.writeText", resultadoExito.Folio);
+            folioCopiado = true;
+            StateHasChanged();
+            await Task.Delay(2500);
+            folioCopiado = false;
+            StateHasChanged();
+        }
+        catch { }
+    }
+
+    private void IniciarOtroReporte()
+    {
+        pasoActual = 1;
+        resultadoExito = null;
+        errorMensaje = null;
+        rutaReferencia = string.Empty;
+        puntoReferencia = string.Empty;
+        descripcionFalta = string.Empty;
+        QuitarEvidencia();
+    }
+
+    private async Task CerrarSiNoOcupado()
+    {
+        if (isSubmitting) return;
+        await OnClose.InvokeAsync();
+    }
+
+    private RenderFragment RenderContenido() => __builder =>
+    {
+        <!-- CABECERA -->
+        <header class="rep-header">
+            <div class="rep-header-brand">
+                <div class="rep-header-icon" aria-hidden="true">🛡️</div>
+                <div>
+                    <h3 id="repMainTitle" class="rep-title">Reportar Falta o Contenido</h3>
+                    <p class="rep-subtitle">Moderación comunitaria · Revisión en menos de 24 horas</p>
+                </div>
+            </div>
+
+            @if (IsModal)
+            {
+                <button type="button" class="rep-close-btn" @onclick="CerrarSiNoOcupado" disabled="@isSubmitting" title="Cerrar" aria-label="Cerrar">✕</button>
+            }
+            else
+            {
+                <a href="/" class="rep-back-home-btn">&larr; Volver al portal</a>
+            }
+        </header>
+
+        <!-- CUERPO -->
+        <div class="rep-body">
+            @if (pasoActual < 3)
+            {
+                <div class="rep-mini-stepper">
+                    <span class="rep-step-chip @(pasoActual == 1 ? "active" : "done")">@(pasoActual > 1 ? "✓" : "1") Detalle de la falta</span>
+                    <span class="rep-step-sep">→</span>
+                    <span class="rep-step-chip @(pasoActual == 2 ? "active" : "")">2 Tus datos de contacto</span>
+                </div>
+            }
+
+            @if (!string.IsNullOrWhiteSpace(errorMensaje))
+            {
+                <div class="rep-alert rep-alert-error" role="alert">
+                    <span>⛔</span>
+                    <div>@errorMensaje</div>
+                </div>
+            }
+
+            @if (pasoActual == 1)
+            {
+                <!-- PASO 1: QUÉ FALTA DETECTÓ Y DÓNDE -->
+                <div class="rep-grid">
+                    <div class="rep-field rep-full">
+                        <label class="rep-label" for="repTipoFalta">¿Qué falta estás reportando? <span class="req">*</span></label>
+                        <select id="repTipoFalta" class="rep-input" @bind="tipoFalta" disabled="@isSubmitting">
+                            @foreach (var t in ReporteFaltaCatalogo.TiposFalta)
+                            {
+                                <option value="@t.Codigo">@t.Icono @t.Titulo</option>
+                            }
+                        </select>
+                        @if (TipoFaltaActual != null)
+                        {
+                            <div class="rep-rule-hint @(TipoFaltaActual.Prioridad == "CRITICA" ? "hint-critical" : "")">
+                                <span>@TipoFaltaActual.Descripcion</span>
+                                @if (TipoFaltaActual.Prioridad == "CRITICA")
+                                {
+                                    <span class="rep-prio-tag prio-critica">PRIORIDAD CRÍTICA</span>
+                                }
+                                else if (TipoFaltaActual.Prioridad == "ALTA")
+                                {
+                                    <span class="rep-prio-tag prio-alta">PRIORIDAD ALTA</span>
+                                }
+                            </div>
+                        }
+                    </div>
+
+                    <div class="rep-field">
+                        <label class="rep-label" for="repFecha">Fecha en que detectaste la falta <span class="req">*</span></label>
+                        <input id="repFecha" type="date" class="rep-input"
+                               max="@DateTime.Today.ToString("yyyy-MM-dd")"
+                               value="@fechaDescubrimiento"
+                               @onchange="e => fechaDescubrimiento = e.Value?.ToString() ?? string.Empty"
+                               disabled="@isSubmitting" />
+                    </div>
+
+                    <div class="rep-field">
+                        <label class="rep-label" for="repAgrup">Agrupación donde la ubicaste <span class="req">*</span></label>
+                        <select id="repAgrup" class="rep-input" @bind="agrupacionSeleccionadaId" disabled="@isSubmitting">
+                            <option value="__NO_SE__">No sé / Ruta pública abierta</option>
+                            @foreach (var ag in agrupaciones)
+                            {
+                                <option value="@ag.IdAgrupacion">@ag.Nombre</option>
+                            }
+                            <option value="__OTRA__">Otra agrupación (especificar)</option>
+                        </select>
+                    </div>
+
+                    @if (agrupacionSeleccionadaId == "__OTRA__")
+                    {
+                        <div class="rep-field rep-full">
+                            <label class="rep-label" for="repAgrupOtra">Nombre de la agrupación <span class="req">*</span></label>
+                            <input id="repAgrupOtra" type="text" class="rep-input" maxlength="150"
+                                   placeholder="Escribe el nombre de la agrupación o club"
+                                   @bind="agrupacionOtraTexto" @bind:event="oninput" disabled="@isSubmitting" />
+                        </div>
+                    }
+
+                    <div class="rep-field">
+                        <label class="rep-label" for="repRutaRef">Nombre o referencia de la ruta <span class="req">*</span></label>
+                        <input id="repRutaRef" type="text" class="rep-input" maxlength="200"
+                               placeholder="Ej. Cerro de la Campana / ruta de 10 km"
+                               @bind="rutaReferencia" @bind:event="oninput" disabled="@isSubmitting" />
+                    </div>
+
+                    <div class="rep-field">
+                        <label class="rep-label" for="repPuntoRef">Punto o fotografía específica (opcional)</label>
+                        <input id="repPuntoRef" type="text" class="rep-input" maxlength="200"
+                               placeholder="Ej. Punto #4, foto del mirador"
+                               @bind="puntoReferencia" @bind:event="oninput" disabled="@isSubmitting" />
+                    </div>
+
+                    <div class="rep-field rep-full">
+                        <label class="rep-label" for="repAccion">¿Qué acción solicitas que se realice? <span class="req">*</span></label>
+                        <select id="repAccion" class="rep-input" @bind="accionSolicitada" disabled="@isSubmitting">
+                            @foreach (var acc in ReporteFaltaCatalogo.AccionesSolicitadas)
+                            {
+                                <option value="@acc.Codigo">@acc.Icono @acc.Titulo</option>
+                            }
+                        </select>
+                        <span class="rep-micro-note">
+                            Conforme a la gravedad y al Régimen Sancionatorio, también podrá evaluarse la suspensión o baja del senderista infractor.
+                        </span>
+                    </div>
+
+                    <div class="rep-field rep-full">
+                        <div class="rep-label-row">
+                            <label class="rep-label" for="repDesc">Describe brevemente lo sucedido <span class="req">*</span></label>
+                            <span class="rep-counter">@(descripcionFalta?.Length ?? 0) / 2000</span>
+                        </div>
+                        <textarea id="repDesc" rows="3" maxlength="2000" class="rep-input rep-textarea"
+                                  placeholder="Explica qué observaste y cualquier detalle útil para localizar rápidamente la ruta, punto o imagen..."
+                                  @bind="descripcionFalta" @bind:event="oninput" disabled="@isSubmitting"></textarea>
+                    </div>
+
+                    <div class="rep-field rep-full">
+                        <label class="rep-label">Captura de pantalla / evidencia (opcional · Máx. 2 MB)</label>
+                        @if (!string.IsNullOrEmpty(evidenciaDataUri))
+                        {
+                            <div class="rep-evidence-preview">
+                                <img src="@evidenciaDataUri" alt="Evidencia adjunta" class="rep-evidence-thumb" />
+                                <div class="rep-evidence-meta">
+                                    <strong>@evidenciaFileName</strong>
+                                    <button type="button" class="rep-evidence-del" @onclick="QuitarEvidencia" disabled="@isSubmitting">Quitar imagen</button>
+                                </div>
+                            </div>
+                        }
+                        else
+                        {
+                            <label for="repEvidenciaInput" class="rep-evidence-drop">
+                                <span>📎 Adjuntar captura opcional (PNG, JPG o WebP)</span>
+                            </label>
+                        }
+                        <InputFile id="repEvidenciaInput" OnChange="OnEvidenciaSelectedAsync" accept="image/png,image/jpeg,image/webp" class="d-none" disabled="@isSubmitting" />
+                        @if (!string.IsNullOrWhiteSpace(evidenciaError))
+                        {
+                            <span class="rep-field-err">@evidenciaError</span>
+                        }
+                    </div>
+                </div>
+            }
+            else if (pasoActual == 2)
+            {
+                <!-- PASO 2: DATOS DEL REPORTANTE (NOMBRE, CORREO Y TELÉFONO OBLIGATORIOS) -->
+                <div class="rep-privacy-strip">
+                    <span>🔒</span>
+                    <div>
+                        <strong>Datos confidenciales:</strong> Tu nombre, correo y teléfono se usan exclusivamente para validar la autenticidad del reporte y enviarte la resolución por correo electrónico.
+                    </div>
+                </div>
+
+                <div class="rep-grid">
+                    <div class="rep-field rep-full">
+                        <label class="rep-label" for="repNombre">Tu nombre completo <span class="req">*</span></label>
+                        <input id="repNombre" type="text" class="rep-input" maxlength="150"
+                               placeholder="Ej. Carlos Ramírez Soto"
+                               @bind="reportanteNombre" @bind:event="oninput" disabled="@isSubmitting" />
+                    </div>
+
+                    <div class="rep-field">
+                        <label class="rep-label" for="repEmail">Correo electrónico <span class="req">*</span></label>
+                        <input id="repEmail" type="email" class="rep-input" maxlength="150"
+                               placeholder="tu-correo@ejemplo.com"
+                               @bind="reportanteEmail" @bind:event="oninput" disabled="@isSubmitting" />
+                    </div>
+
+                    <div class="rep-field">
+                        <label class="rep-label" for="repTel">Teléfono (10 dígitos) <span class="req">*</span></label>
+                        <input id="repTel" type="tel" class="rep-input" maxlength="30"
+                               placeholder="Ej. 9611234567"
+                               @bind="reportanteTelefono" @bind:event="oninput" disabled="@isSubmitting" />
+                    </div>
+
+                    <div class="rep-field rep-full">
+                        <label class="rep-check-row">
+                            <input type="checkbox" @bind="esPropietarioTerreno" disabled="@isSubmitting" />
+                            <span>Soy propietario o representante del predio/terreno afectado (solicitud de retiro por propiedad privada).</span>
+                        </label>
+                    </div>
+                </div>
+
+                <div class="rep-summary-preview">
+                    <div class="rep-summary-title">Resumen de tu reporte</div>
+                    <div class="rep-summary-items">
+                        <span><strong>Falta:</strong> @ReporteFaltaCatalogo.ObtenerNombreTipoFalta(tipoFalta)</span>
+                        <span><strong>Ruta ref.:</strong> @rutaReferencia</span>
+                        <span><strong>Acción solicitada:</strong> @ReporteFaltaCatalogo.ObtenerNombreAccion(accionSolicitada)</span>
+                    </div>
+                    <div class="rep-terms-foot">
+                        Consulta nuestras reglas completas en <a href="@UrlTerminos" target="_blank" rel="noopener noreferrer">Términos y Condiciones ↗</a>.
+                    </div>
+                </div>
+            }
+            else if (pasoActual == 3 && resultadoExito != null)
+            {
+                <!-- PASO 3: COMPROBANTE CON FOLIO -->
+                <div class="rep-success-box">
+                    <div class="rep-success-icon">✅</div>
+                    <h4 class="rep-success-title">Reporte registrado correctamente</h4>
+                    <p class="rep-success-lead">
+                        Guarda el siguiente folio como comprobante. Revisaremos tu reporte en <strong>menos de 24 horas</strong> y te enviaremos la resolución directamente al correo <strong>@reportanteEmail.Trim().ToLowerInvariant()</strong>.
+                    </p>
+
+                    <div class="rep-folio-card">
+                        <span class="rep-folio-lbl">TU FOLIO DE COMPROBANTE</span>
+                        <div class="rep-folio-row">
+                            <span class="rep-folio-code">@resultadoExito.Folio</span>
+                            <button type="button" class="rep-copy-btn" @onclick="CopiarFolioAsync">
+                                @(folioCopiado ? "✓ ¡Copiado!" : "📋 Copiar folio")
+                            </button>
+                        </div>
+                        <span class="rep-folio-status">Estado: <strong>R — Registrado</strong> · Prioridad: <strong>@resultadoExito.Prioridad</strong></span>
+                    </div>
+
+                    <div class="rep-success-actions">
+                        <button type="button" class="rep-btn-secondary" @onclick="IniciarOtroReporte">
+                            + Levantar otro reporte
+                        </button>
+                    </div>
+                </div>
+            }
+        </div>
+
+        <!-- PIE DE ACCIONES -->
+        <footer class="rep-footer">
+            @if (pasoActual == 1)
+            {
+                @if (IsModal)
+                {
+                    <button type="button" class="rep-btn-secondary" @onclick="CerrarSiNoOcupado">Cancelar</button>
+                }
+                else
+                {
+                    <a href="/" class="rep-btn-secondary text-decoration-none">Cancelar</a>
+                }
+                <button type="button" class="rep-btn-primary" @onclick="ContinuarAPaso2">
+                    <span>Continuar a tus datos</span>
+                    <span>&rarr;</span>
+                </button>
+            }
+            else if (pasoActual == 2)
+            {
+                <button type="button" class="rep-btn-secondary" @onclick="VolverAPaso1" disabled="@isSubmitting">&larr; Regresar</button>
+                <button type="button" class="rep-btn-submit" @onclick="EnviarReporteAsync" disabled="@isSubmitting">
+                    @if (isSubmitting)
+                    {
+                        <span class="spinner-border spinner-border-sm" role="status"></span>
+                        <span>Registrando reporte...</span>
+                    }
+                    else
+                    {
+                        <span>🛡️</span>
+                        <span>Registrar Reporte</span>
+                    }
+                </button>
+            }
+            else
+            {
+                <span></span>
+                @if (IsModal)
+                {
+                    <button type="button" class="rep-btn-primary" @onclick="CerrarSiNoOcupado">Finalizar y cerrar</button>
+                }
+                else
+                {
+                    <a href="/" class="rep-btn-primary text-decoration-none">Volver al portal &rarr;</a>
+                }
+            }
+        </footer>
+    };
+}
+
+<style>
+    .rep-modal-backdrop {
+        position: fixed;
+        inset: 0;
+        background: rgba(14, 24, 19, 0.78);
+        backdrop-filter: blur(6px);
+        z-index: 10060;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        padding: 14px;
+    }
+
+    .rep-standalone-wrapper {
+        width: 100%;
+        max-width: 760px;
+        margin: 0 auto;
+        padding: 10px 0;
+    }
+
+    .rep-panel-shell {
+        width: 100%;
+        max-width: 680px;
+        background: #faf7f0;
+        color: #1a2920;
+        border-radius: 14px;
+        border: 1.5px solid #d7ccb7;
+        box-shadow: 0 22px 54px rgba(0, 0, 0, 0.42);
+        display: flex;
+        flex-direction: column;
+        overflow: hidden;
+    }
+
+    .rep-mode-modal {
+        max-height: 92vh;
+    }
+
+    .rep-mode-page {
+        max-width: 760px;
+        max-height: calc(100vh - 135px);
+    }
+
+    .rep-header {
+        background: linear-gradient(135deg, #3b1f22 0%, #5c262b 100%);
+        color: #ffffff;
+        padding: 13px 18px;
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 12px;
+        flex-shrink: 0;
+    }
+
+    .rep-header-brand {
+        display: flex;
+        align-items: center;
+        gap: 11px;
+        min-width: 0;
+    }
+
+    .rep-header-icon {
+        width: 40px;
+        height: 40px;
+        border-radius: 10px;
+        background: rgba(255, 255, 255, 0.14);
+        border: 1px solid rgba(255, 255, 255, 0.25);
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        font-size: 20px;
+        flex-shrink: 0;
+    }
+
+    .rep-title {
+        font-family: var(--font-heading, 'Outfit', sans-serif);
+        font-size: 16.5px;
+        font-weight: 800;
+        margin: 0;
+        line-height: 1.2;
+        color: #ffffff;
+    }
+
+    .rep-subtitle {
+        font-size: 11.5px;
+        color: #f3d4d7;
+        margin: 2px 0 0 0;
+    }
+
+    .rep-close-btn {
+        width: 32px;
+        height: 32px;
+        border-radius: 8px;
+        border: 1px solid rgba(255, 255, 255, 0.25);
+        background: rgba(255, 255, 255, 0.12);
+        color: #ffffff;
+        font-size: 15px;
+        font-weight: 700;
+        cursor: pointer;
+        flex-shrink: 0;
+    }
+    .rep-close-btn:hover { background: rgba(255, 255, 255, 0.25); }
+
+    .rep-back-home-btn {
+        font-size: 12px;
+        font-weight: 700;
+        color: #ffffff !important;
+        text-decoration: none;
+        padding: 5px 11px;
+        border-radius: 6px;
+        border: 1px solid rgba(255, 255, 255, 0.3);
+        background: rgba(255, 255, 255, 0.1);
+        white-space: nowrap;
+    }
+    .rep-back-home-btn:hover { background: rgba(255, 255, 255, 0.22); }
+
+    /* Cuerpo */
+    .rep-body {
+        padding: 14px 18px;
+        overflow-y: auto;
+        flex: 1 1 auto;
+        display: flex;
+        flex-direction: column;
+        gap: 11px;
+    }
+
+    .rep-mini-stepper {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        font-size: 11.5px;
+    }
+
+    .rep-step-chip {
+        padding: 3px 10px;
+        border-radius: 20px;
+        background: #ebe4d5;
+        color: #636b65;
+        font-weight: 700;
+    }
+    .rep-step-chip.active { background: #5c262b; color: #ffffff; }
+    .rep-step-chip.done { background: #1f5438; color: #ffffff; }
+    .rep-step-sep { color: #9a8f7c; font-weight: 700; }
+
+    .rep-grid {
+        display: grid;
+        grid-template-columns: repeat(2, 1fr);
+        gap: 10px;
+    }
+
+    .rep-full { grid-column: 1 / -1; }
+
+    .rep-field {
+        display: flex;
+        flex-direction: column;
+        gap: 4px;
+    }
+
+    .rep-label-row {
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+    }
+
+    .rep-label {
+        font-size: 11.8px;
+        font-weight: 700;
+        color: #213429;
+        margin: 0;
+    }
+    .rep-label .req { color: #b91c1c; }
+
+    .rep-counter {
+        font-family: monospace;
+        font-size: 10.5px;
+        color: #64746b;
+    }
+
+    .rep-input {
+        width: 100%;
+        padding: 7px 10px;
+        border-radius: 7px;
+        border: 1.5px solid #cfc6b4;
+        background: #ffffff;
+        color: #16261d;
+        font-size: 12.8px;
+        font-family: var(--font-body, 'Inter', sans-serif);
+    }
+
+    .rep-input:focus {
+        outline: none;
+        border-color: #7a2e35;
+        box-shadow: 0 0 0 3px rgba(122, 46, 53, 0.14);
+    }
+
+    .rep-textarea {
+        resize: vertical;
+        min-height: 68px;
+    }
+
+    .rep-rule-hint {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 8px;
+        flex-wrap: wrap;
+        font-size: 11px;
+        color: #4b5a50;
+        background: #f1ecdf;
+        border: 1px solid #dfd6c3;
+        border-radius: 6px;
+        padding: 5px 9px;
+    }
+    .rep-rule-hint.hint-critical {
+        background: #fef2f2;
+        border-color: #f5b5b5;
+        color: #881313;
+    }
+
+    .rep-prio-tag {
+        font-family: monospace;
+        font-size: 9.5px;
+        font-weight: 800;
+        padding: 1px 6px;
+        border-radius: 4px;
+        white-space: nowrap;
+    }
+    .prio-critica { background: #b91c1c; color: #ffffff; }
+    .prio-alta { background: #d97706; color: #ffffff; }
+
+    .rep-micro-note {
+        font-size: 10.8px;
+        color: #5a6a60;
+    }
+
+    .rep-evidence-drop {
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        padding: 9px 12px;
+        border: 1.5px dashed #bfb5a0;
+        border-radius: 8px;
+        background: #f6f2e8;
+        color: #2b4537;
+        font-size: 12px;
+        font-weight: 700;
+        cursor: pointer;
+        margin: 0;
+    }
+    .rep-evidence-drop:hover { border-color: #5c262b; background: #fbf8f1; }
+
+    .rep-evidence-preview {
+        display: flex;
+        align-items: center;
+        gap: 10px;
+        background: #ffffff;
+        border: 1px solid #c9d8ce;
+        border-radius: 8px;
+        padding: 7px 10px;
+    }
+    .rep-evidence-thumb {
+        width: 48px;
+        height: 48px;
+        object-fit: cover;
+        border-radius: 6px;
+        border: 1px solid #cbd5e1;
+    }
+    .rep-evidence-meta {
+        display: flex;
+        flex-direction: column;
+        gap: 3px;
+        font-size: 12px;
+        min-width: 0;
+    }
+    .rep-evidence-del {
+        align-self: flex-start;
+        border: 1px solid #dcaeae;
+        background: #fff5f5;
+        color: #9b1c1c;
+        border-radius: 4px;
+        padding: 2px 8px;
+        font-size: 11px;
+        font-weight: 700;
+        cursor: pointer;
+    }
+
+    .rep-field-err { font-size: 11px; color: #b91c1c; font-weight: 600; }
+
+    .rep-privacy-strip {
+        display: flex;
+        align-items: flex-start;
+        gap: 8px;
+        background: #edf5f0;
+        border: 1px solid #b5d4c0;
+        border-left: 3.5px solid #23523b;
+        border-radius: 8px;
+        padding: 8px 11px;
+        font-size: 11.8px;
+        color: #1c3d2a;
+    }
+
+    .rep-check-row {
+        display: flex;
+        align-items: flex-start;
+        gap: 8px;
+        font-size: 12px;
+        color: #25382d;
+        cursor: pointer;
+        margin: 0;
+    }
+    .rep-check-row input { margin-top: 2px; accent-color: #5c262b; }
+
+    .rep-summary-preview {
+        background: #ffffff;
+        border: 1px solid #ddd3c0;
+        border-radius: 9px;
+        padding: 10px 12px;
+        display: flex;
+        flex-direction: column;
+        gap: 6px;
+    }
+    .rep-summary-title {
+        font-size: 11px;
+        font-weight: 800;
+        text-transform: uppercase;
+        color: #5c262b;
+        letter-spacing: 0.04em;
+    }
+    .rep-summary-items {
+        display: flex;
+        flex-direction: column;
+        gap: 3px;
+        font-size: 12px;
+        color: #2b3c32;
+    }
+    .rep-terms-foot {
+        font-size: 11px;
+        color: #56675c;
+        padding-top: 4px;
+        border-top: 1px dashed #e2d8c5;
+    }
+    .rep-terms-foot a { color: #1b5e3c; font-weight: 700; }
+
+    /* Alertas */
+    .rep-alert {
+        display: flex;
+        align-items: flex-start;
+        gap: 8px;
+        padding: 9px 12px;
+        border-radius: 8px;
+        font-size: 12px;
+    }
+    .rep-alert-error { background: #fef2f2; border: 1px solid #f5b5b5; color: #991b1b; }
+
+    /* Paso 3: Comprobante Folio */
+    .rep-success-box {
+        text-align: center;
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        gap: 10px;
+        padding: 6px 4px;
+    }
+    .rep-success-icon { font-size: 36px; line-height: 1; }
+    .rep-success-title {
+        font-family: var(--font-heading, 'Outfit', sans-serif);
+        font-size: 19px;
+        font-weight: 800;
+        color: #17492e;
+        margin: 0;
+    }
+    .rep-success-lead {
+        font-size: 12.5px;
+        color: #3f5247;
+        margin: 0;
+        max-width: 520px;
+        line-height: 1.48;
+    }
+    .rep-folio-card {
+        width: 100%;
+        background: #ffffff;
+        border: 2px dashed #23523b;
+        border-radius: 10px;
+        padding: 14px 16px;
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        gap: 7px;
+    }
+    .rep-folio-lbl {
+        font-family: monospace;
+        font-size: 10px;
+        font-weight: 800;
+        color: #54695c;
+        letter-spacing: 0.08em;
+    }
+    .rep-folio-row {
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        gap: 10px;
+        flex-wrap: wrap;
+    }
+    .rep-folio-code {
+        font-family: monospace;
+        font-size: 20px;
+        font-weight: 800;
+        color: #163d28;
+        letter-spacing: 0.05em;
+    }
+    .rep-copy-btn {
+        border: 1px solid #1e4b34;
+        background: #eaf4ee;
+        color: #16402a;
+        border-radius: 6px;
+        padding: 5px 11px;
+        font-size: 12px;
+        font-weight: 800;
+        cursor: pointer;
+    }
+    .rep-copy-btn:hover { background: #23523b; color: #ffffff; }
+    .rep-folio-status { font-size: 11.5px; color: #475b50; }
+    .rep-success-actions { display: flex; gap: 8px; flex-wrap: wrap; justify-content: center; }
+
+    /* Footer */
+    .rep-footer {
+        padding: 11px 18px;
+        background: #efe8da;
+        border-top: 1px solid #dbd0bc;
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 10px;
+        flex-shrink: 0;
+    }
+    .rep-btn-secondary {
+        padding: 7px 14px;
+        border-radius: 7px;
+        border: 1px solid #c3b7a0;
+        background: #ffffff;
+        color: #2b3e33;
+        font-size: 12.5px;
+        font-weight: 700;
+        cursor: pointer;
+    }
+    .rep-btn-secondary:hover { background: #e8e0cf; }
+
+    .rep-btn-primary,
+    .rep-btn-submit {
+        display: inline-flex;
+        align-items: center;
+        gap: 6px;
+        padding: 8px 16px;
+        border-radius: 8px;
+        border: none;
+        color: #ffffff !important;
+        font-family: var(--font-heading, 'Outfit', sans-serif);
+        font-size: 13px;
+        font-weight: 800;
+        cursor: pointer;
+    }
+    .rep-btn-primary {
+        background: linear-gradient(135deg, #24573d 0%, #193e2b 100%);
+    }
+    .rep-btn-submit {
+        background: linear-gradient(135deg, #9b2c2c 0%, #742020 100%);
+        box-shadow: 0 3px 10px rgba(155, 44, 44, 0.32);
+    }
+    .rep-btn-primary:hover:not(:disabled),
+    .rep-btn-submit:hover:not(:disabled) {
+        filter: brightness(1.08);
+    }
+    .rep-btn-primary:disabled,
+    .rep-btn-submit:disabled {
+        opacity: 0.55;
+        cursor: wait;
+    }
+
+    @@media (max-width: 640px) {
+        .rep-grid {
+            grid-template-columns: 1fr;
+        }
+        .rep-mode-modal {
+            max-height: 95vh;
+        }
+        .rep-mode-page {
+            max-height: none;
+        }
+    }
+</style>

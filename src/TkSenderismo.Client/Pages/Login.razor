@@ -1,0 +1,167 @@
+@page "/login"
+@rendermode @(new InteractiveWebAssemblyRenderMode(prerender: false))
+@inject AuthService Auth
+@inject NavigationManager Navigation
+
+<PageTitle>Iniciar Sesión | Senderismo Entre Amigos</PageTitle>
+
+<div class="login-page-container">
+    <div class="login-card-wrapper">
+        <div class="data-card p-4 p-md-5">
+            <div class="text-center mb-4">
+                <div class="brand-badge mb-2">
+                    <span class="mono-tag">ACCESO SENDERISTAS REGISTRADOS</span>
+                </div>
+                <h2 class="text-white fw-bold mb-1">INICIAR SESIÓN</h2>
+                <p class="text-muted small">
+                    Usa las mismas credenciales de tu aplicación móvil.
+                </p>
+            </div>
+
+            @if (!string.IsNullOrEmpty(errorMessage))
+            {
+                <div class="alert-box mb-3">
+                    <span class="alert-icon">⚠️</span>
+                    <span>@errorMessage</span>
+                </div>
+            }
+
+            <EditForm Model="@loginModel" OnValidSubmit="HandleLogin">
+                <DataAnnotationsValidator />
+
+                <div class="form-group mb-3">
+                    <label class="form-label-mono">CORREO ELECTRÓNICO REGISTRADO</label>
+                    <InputText @bind-Value="loginModel.Email" 
+                               class="form-control-mono" 
+                               placeholder="ejemplo@correo.com" 
+                               disabled="@isLoading" />
+                    <ValidationMessage For="@(() => loginModel.Email)" class="validation-msg" />
+                </div>
+
+                <div class="form-group mb-4">
+                    <label class="form-label-mono">CONTRASEÑA</label>
+                    <InputText @bind-Value="loginModel.Password" 
+                               type="password"
+                               class="form-control-mono" 
+                               placeholder="••••••••" 
+                               maxlength="50"
+                               disabled="@isLoading" />
+                    <ValidationMessage For="@(() => loginModel.Password)" class="validation-msg" />
+                </div>
+
+                <button type="submit" class="btn-mono w-100 py-2" disabled="@isLoading">
+                    @if (isLoading)
+                    {
+                        <span>VERIFICANDO CREDENCIALES...</span>
+                    }
+                    else
+                    {
+                        <span>INGRESAR AL PORTAL</span>
+                    }
+                </button>
+            </EditForm>
+
+            <div class="mt-4 pt-3 border-top border-secondary text-center">
+                <a href="/" class="text-muted small text-decoration-none hover-white">
+                    ← Volver a la portada pública
+                </a>
+            </div>
+        </div>
+    </div>
+</div>
+
+<style>
+    .login-page-container {
+        min-height: calc(100vh - 160px);
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        padding: 30px 15px;
+    }
+
+    .login-card-wrapper {
+        width: 100%;
+        max-width: 440px;
+    }
+
+    .form-label-mono {
+        display: block;
+        font-family: var(--font-mono);
+        font-size: 11px;
+        letter-spacing: 0.05em;
+        color: var(--text-secondary);
+        margin-bottom: 6px;
+    }
+
+    .form-control-mono {
+        width: 100%;
+        padding: 10px 14px;
+        background: #090b0e;
+        border: 1px solid var(--border-strong);
+        border-radius: 4px;
+        color: #ffffff;
+        font-size: 14px;
+        transition: border-color 0.15s ease;
+    }
+
+    .form-control-mono:focus {
+        outline: none;
+        border-color: #ffffff;
+        background: #0f1217;
+    }
+
+    .alert-box {
+        background: rgba(220, 38, 38, 0.1);
+        border: 1px solid rgba(220, 38, 38, 0.4);
+        padding: 10px 12px;
+        border-radius: 4px;
+        font-size: 12px;
+        color: #fca5a5;
+        display: flex;
+        align-items: center;
+        gap: 8px;
+    }
+
+    .validation-msg {
+        font-size: 11px;
+        color: #f87171;
+        margin-top: 4px;
+    }
+
+    .hover-white:hover {
+        color: #ffffff !important;
+    }
+</style>
+
+@code {
+    private LoginRequest loginModel = new();
+    private bool isLoading = false;
+    private string? errorMessage;
+
+    protected override async Task OnInitializedAsync()
+    {
+        await Auth.InitializeAsync();
+        if (Auth.IsAuthenticated)
+        {
+            Navigation.NavigateTo("/portal");
+        }
+    }
+
+    private async Task HandleLogin()
+    {
+        isLoading = true;
+        errorMessage = null;
+
+        var result = await Auth.LoginAsync(loginModel);
+        if (result.Success)
+        {
+            Navigation.NavigateTo("/portal");
+        }
+        else
+        {
+            errorMessage = result.ErrorMessage ?? "Credenciales inválidas.";
+        }
+
+        isLoading = false;
+    }
+}

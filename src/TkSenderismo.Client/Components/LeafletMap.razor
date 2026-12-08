@@ -1,0 +1,79 @@
+@namespace TkSenderismo.Client.Components
+@inject IJSRuntime JS
+@implements IAsyncDisposable
+
+<div class="leaflet-map-container" style="position: relative;">
+    <div id="@ElementId" class="leaflet-map-frame" style="height: @Height;"></div>
+    @if (IsLoading)
+    {
+        <div class="map-overlay-loading">
+            <span class="mono-tag">CARGANDO MAPA VECTORIAL...</span>
+        </div>
+    }
+</div>
+
+<style>
+    .map-overlay-loading {
+        position: absolute;
+        top: 0; left: 0; right: 0; bottom: 0;
+        background: rgba(10, 12, 16, 0.7);
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        z-index: 20;
+    }
+</style>
+
+@code {
+    [Parameter]
+    public string ElementId { get; set; } = $"map_{Guid.NewGuid():N}";
+
+    [Parameter]
+    public List<CoordenadaDto> Traza { get; set; } = new();
+
+    [Parameter]
+    public List<PuntoRutaDto> Puntos { get; set; } = new();
+
+    [Parameter]
+    public string Height { get; set; } = "440px";
+
+    private bool IsLoading { get; set; } = true;
+    private bool _mapInitialized = false;
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (firstRender || !_mapInitialized)
+        {
+            await Task.Delay(100); // Dar margen al render del DOM
+            await InitializeMapAsync();
+        }
+    }
+
+    public async Task InitializeMapAsync()
+    {
+        try
+        {
+            IsLoading = true;
+            await JS.InvokeVoidAsync("LeafletInterop.initMap", ElementId, Traza, Puntos, null);
+            _mapInitialized = true;
+        }
+        catch (Exception ex)
+        {
+            Console.WriteLine($"Error al renderizar Leaflet Map: {ex.Message}");
+        }
+        finally
+        {
+            IsLoading = false;
+            StateHasChanged();
+        }
+    }
+
+    public async ValueTask DisposeAsync()
+    {
+        try
+        {
+            await JS.InvokeVoidAsync("LeafletInterop.destroyMap", ElementId);
+        }
+        catch { }
+    }
+}

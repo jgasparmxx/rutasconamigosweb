@@ -1,0 +1,23 @@
+services:
+  - type: web
+    name: senderismo-con-amigos
+    runtime: docker
+    plan: free
+    dockerfilePath: ./docker/web/Dockerfile
+    dockerContext: .
+    autoDeploy: true
+    envVars:
+      - key: PORT
+        value: "8080"
+      - key: ASPNETCORE_HTTP_PORTS
+        value: "8080"
+      - key: ASPNETCORE_ENVIRONMENT
+        value: Production
+      - key: ApiSettings__BaseUrl
+        value: https://postgrest-latest-09dh.onrender.com
+      - key: ApiSettings__JwtSecret
+        sync: false
+      - key: CloudinarySettings__CloudName
+        sync: false
+      - key: CloudinarySettings__ApiKey
+        sync: false

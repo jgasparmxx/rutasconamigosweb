@@ -1,0 +1,67 @@
+@using TkSenderismo.Client.Services
+@rendermode @(new InteractiveWebAssemblyRenderMode(prerender: true))
+@inject AuthService Auth
+@inject NavigationManager Navigation
+@implements IDisposable
+
+<header class="header-senderismo">
+    <div class="header-inner">
+        <!-- Lado Izquierdo: Logo de la agrupación + Nombre de la organización -->
+        <a href="@(Auth.IsAuthenticated ? "/portal" : "/")" class="brand-wrapper">
+            <img src="@(Auth.HeaderLogo)" 
+                 alt="@(Auth.HeaderTitle)" 
+                 class="header-logo-blend" 
+                 onerror="this.src='/images/ruta_con_amigos_header.jpg'" />
+            <div class="brand-text-container">
+                <h1 class="brand-title-text">@(Auth.HeaderTitle)</h1>
+            </div>
+        </a>
+
+        <!-- Al otro extremo: Acceso al portal / Login si no está autenticado, o portal y salir si está autenticado -->
+        <div class="header-right-group">
+            @if (Auth.IsAuthenticated)
+            {
+                <a href="/portal" class="btn-header-portal" title="Ir al Portal de Consulta">
+                    <span>Mi Portal</span>
+                </a>
+                <span class="header-phrase-right d-none d-md-inline">Senderismo con amigos</span>
+                <button class="btn-header-logout" @onclick="HandleLogout" title="Cerrar sesión">
+                    Salir
+                </button>
+            }
+            else
+            {
+                <a href="/login" class="btn-header-login" title="Iniciar sesión para acceder al portal">
+                    <svg width="15" height="15" fill="currentColor" viewBox="0 0 16 16" style="flex-shrink: 0;">
+                        <path d="M8 8a3 3 0 1 0 0-6 3 3 0 0 0 0 6zm2-3a2 2 0 1 1-4 0 2 2 0 0 1 4 0zm4 8c0 1-1 1-1 1H3s-1 0-1-1 1-4 6-4 6 3 6 4zm-1-.004c-.001-.246-.154-.986-.832-1.664C11.516 10.68 10.289 10 8 10c-2.29 0-3.516.68-4.168 1.332-.678.678-.83 1.418-.832 1.664h10z"/>
+                    </svg>
+                    <span>Entrar al Portal</span>
+                </a>
+            }
+        </div>
+    </div>
+</header>
+
+@code {
+    protected override async Task OnInitializedAsync()
+    {
+        Auth.OnAuthStateChanged += OnAuthChanged;
+        await Auth.InitializeAsync();
+    }
+
+    private void OnAuthChanged()
+    {
+        InvokeAsync(StateHasChanged);
+    }
+
+    private async Task HandleLogout()
+    {
+        await Auth.LogoutAsync();
+        Navigation.NavigateTo("/", forceLoad: true);
+    }
+
+    public void Dispose()
+    {
+        Auth.OnAuthStateChanged -= OnAuthChanged;
+    }
+}

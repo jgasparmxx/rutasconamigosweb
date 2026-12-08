@@ -1,0 +1,469 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Arquitectura Docker y URLs — Senderismo con Amigos</title>
+<style>
+  :root {
+    --forest: #1e4430;
+    --forest-light: #2b5940;
+    --sand: #c97a16;
+    --bg: #f6f3ec;
+    --card: #ffffff;
+    --border: #dcd4c3;
+    --text: #1a2920;
+    --muted: #4b5d52;
+    --code-bg: #122018;
+    --code-fg: #dff4e7;
+  }
+
+  * { box-sizing: border-box; }
+
+  body {
+    margin: 0;
+    padding: 24px 16px 48px;
+    background: var(--bg);
+    color: var(--text);
+    font-family: 'Segoe UI', system-ui, -apple-system, sans-serif;
+    line-height: 1.55;
+  }
+
+  .page {
+    max-width: 960px;
+    margin: 0 auto;
+    background: var(--card);
+    border: 1px solid var(--border);
+    border-radius: 14px;
+    box-shadow: 0 12px 32px rgba(20, 46, 31, 0.10);
+    overflow: hidden;
+  }
+
+  .hero {
+    background: linear-gradient(135deg, var(--forest) 0%, var(--forest-light) 100%);
+    color: #fff;
+    padding: 26px 32px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 16px;
+    flex-wrap: wrap;
+  }
+
+  .hero h1 {
+    margin: 0 0 4px 0;
+    font-size: 24px;
+    letter-spacing: -0.02em;
+  }
+
+  .hero p {
+    margin: 0;
+    color: #cfe4d7;
+    font-size: 13.5px;
+  }
+
+  .btn-print {
+    background: linear-gradient(135deg, #e07b15 0%, #b45309 100%);
+    color: #fff;
+    border: 1px solid rgba(255,255,255,0.28);
+    border-radius: 8px;
+    padding: 10px 18px;
+    font-size: 13.5px;
+    font-weight: 700;
+    cursor: pointer;
+    box-shadow: 0 4px 12px rgba(0,0,0,0.22);
+    white-space: nowrap;
+  }
+
+  .btn-print:hover { filter: brightness(1.08); }
+
+  .content {
+    padding: 26px 32px 34px;
+    display: flex;
+    flex-direction: column;
+    gap: 24px;
+  }
+
+  h2 {
+    margin: 0 0 10px 0;
+    font-size: 18px;
+    color: var(--forest);
+    border-bottom: 2px solid #e7dfd0;
+    padding-bottom: 6px;
+  }
+
+  p { margin: 0 0 10px 0; font-size: 14px; }
+
+  .concept-grid {
+    display: grid;
+    grid-template-columns: repeat(2, 1fr);
+    gap: 12px;
+  }
+
+  .concept-card {
+    background: #faf8f3;
+    border: 1px solid var(--border);
+    border-left: 4px solid var(--forest);
+    border-radius: 9px;
+    padding: 12px 14px;
+    font-size: 13px;
+  }
+
+  .concept-card strong { color: var(--forest); display: block; margin-bottom: 3px; font-size: 13.5px; }
+
+  .diagram-box {
+    background: #faf9f5;
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    padding: 14px;
+    overflow-x: auto;
+  }
+
+  .diagram-box svg {
+    width: 100%;
+    height: auto;
+    display: block;
+  }
+
+  table {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: 13px;
+  }
+
+  th, td {
+    text-align: left;
+    padding: 9px 11px;
+    border: 1px solid var(--border);
+    vertical-align: top;
+  }
+
+  th {
+    background: #eef4f0;
+    color: var(--forest);
+    font-weight: 700;
+  }
+
+  tr:nth-child(even) td { background: #fbfaf7; }
+
+  code {
+    font-family: Consolas, 'JetBrains Mono', monospace;
+    background: #edf2ee;
+    color: #163d28;
+    padding: 1px 5px;
+    border-radius: 4px;
+    font-size: 12px;
+  }
+
+  .cmd-code {
+    display: inline-block;
+    background: var(--code-bg);
+    color: var(--code-fg);
+    padding: 4px 8px;
+    border-radius: 5px;
+    font-size: 11.5px;
+    word-break: break-all;
+  }
+
+  .callout {
+    background: #fffbeb;
+    border: 1px solid #f2cf84;
+    border-left: 4px solid #d97706;
+    border-radius: 8px;
+    padding: 12px 14px;
+    font-size: 13px;
+    color: #5c3108;
+  }
+
+  .qa-list {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+  }
+
+  .qa-item {
+    background: #f8fbf9;
+    border: 1px solid #cfe0d5;
+    border-radius: 8px;
+    padding: 11px 14px;
+    font-size: 13px;
+  }
+
+  .qa-item strong { color: var(--forest); display: block; margin-bottom: 4px; }
+
+  .footer {
+    text-align: center;
+    font-size: 11.5px;
+    color: var(--muted);
+    padding: 14px 20px;
+    border-top: 1px solid var(--border);
+    background: #faf7f0;
+  }
+
+  @media (max-width: 700px) {
+    .concept-grid { grid-template-columns: 1fr; }
+    .content { padding: 18px; }
+    .hero { padding: 20px 18px; }
+  }
+
+  @media print {
+    body { background: #fff; padding: 0; }
+    .page { box-shadow: none; border: none; border-radius: 0; max-width: 100%; }
+    .btn-print { display: none !important; }
+    .hero { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+    .concept-card, .callout, .qa-item, th, .cmd-code { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+    section { break-inside: avoid; }
+  }
+</style>
+</head>
+<body>
+<div class="page">
+
+  <header class="hero">
+    <div>
+      <h1>Arquitectura Docker y "Magia" de las URLs</h1>
+      <p>Guía visual y práctica del proyecto <strong>RutaConAmigosWeb (Senderismo con Amigos)</strong></p>
+    </div>
+    <button class="btn-print" onclick="window.print()">🖨️ Exportar a PDF / Imprimir</button>
+  </header>
+
+  <main class="content">
+
+    <!-- SECCIÓN 1 -->
+    <section>
+      <h2>1. ¿Qué es Docker en palabras simples?</h2>
+      <p>Piensa en un <strong>contenedor Docker</strong> como una <strong>mini-computadora Linux empaquetada</strong> que solo trae lo estrictamente necesario para ejecutar un programa específico, sin ensuciar tu Windows.</p>
+      <div class="concept-grid">
+        <div class="concept-card">
+          <strong>📦 Imagen (Image)</strong>
+          Es el molde o receta congelada (ej. Nginx o tu app Blazor ya compilada).
+        </div>
+        <div class="concept-card">
+          <strong>🚀 Contenedor (Container)</strong>
+          Es el programa ya encendido y corriendo a partir de esa imagen.
+        </div>
+        <div class="concept-card">
+          <strong>🎼 Docker Compose (docker-compose.yml)</strong>
+          El director de orquesta: con un comando crea una red privada y enciende los 3 contenedores ya conectados.
+        </div>
+        <div class="concept-card">
+          <strong>📁 Volumen (Volume)</strong>
+          Carpeta compartida entre tu Windows (<code>./logs</code>) y el contenedor para no perder registros al apagar Docker.
+        </div>
+      </div>
+    </section>
+
+    <!-- SECCIÓN 2: DIAGRAMA SVG PRINCIPAL -->
+    <section>
+      <h2>2. Mapa Visual: Cómo está armado nuestro sistema</h2>
+      <p>Tu aplicación funciona con <strong>3 contenedores especializados</strong> dentro de una red interna privada llamada <code>senderismo_net</code>:</p>
+
+      <div class="diagram-box">
+        <svg viewBox="0 0 880 430" xmlns="http://www.w3.org/2000/svg" font-family="Segoe UI, sans-serif">
+          <defs>
+            <marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+              <path d="M 0 1 L 10 5 L 0 9 z" fill="#23523b"/>
+            </marker>
+            <marker id="arrowOrange" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+              <path d="M 0 1 L 10 5 L 0 9 z" fill="#c97a16"/>
+            </marker>
+            <marker id="arrowBlue" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+              <path d="M 0 1 L 10 5 L 0 9 z" fill="#1d4ed8"/>
+            </marker>
+          </defs>
+
+          <!-- Fila Superior: Usuarios y Cloudflare -->
+          <rect x="20" y="18" width="215" height="64" rx="10" fill="#eff6ff" stroke="#2563eb" stroke-width="2"/>
+          <text x="127" y="44" text-anchor="middle" font-size="13" font-weight="700" fill="#1e3a8a">📱 Celular / PC Externa</text>
+          <text x="127" y="64" text-anchor="middle" font-size="11" fill="#1d4ed8">Abre https://...trycloudflare.com</text>
+
+          <rect x="300" y="18" width="255" height="64" rx="10" fill="#fff7ed" stroke="#ea580c" stroke-width="2"/>
+          <text x="427" y="44" text-anchor="middle" font-size="13" font-weight="700" fill="#9a3412">☁️ Nube de Cloudflare</text>
+          <text x="427" y="64" text-anchor="middle" font-size="11" fill="#c2410c">URL pública + HTTPS gratis + IP/País</text>
+
+          <rect x="630" y="18" width="230" height="64" rx="10" fill="#f0fdf4" stroke="#16a34a" stroke-width="2"/>
+          <text x="745" y="44" text-anchor="middle" font-size="13" font-weight="700" fill="#14532d">💻 Tu PC (Prueba Local)</text>
+          <text x="745" y="64" text-anchor="middle" font-size="11" fill="#15803d">Abre http://localhost:8088</text>
+
+          <!-- Flecha Celular -> Cloudflare -->
+          <line x1="235" y1="50" x2="298" y2="50" stroke="#1d4ed8" stroke-width="2.2" marker-end="url(#arrowBlue)"/>
+
+          <!-- Caja Contenedora Docker Desktop -->
+          <rect x="20" y="122" width="840" height="175" rx="12" fill="#f2f7f4" stroke="#2b5940" stroke-width="2" stroke-dasharray="7 4"/>
+          <text x="38" y="145" font-size="12.5" font-weight="800" fill="#1e4430">🐳 TU PC WINDOWS — DOCKER DESKTOP (Red privada virtual: senderismo_net)</text>
+
+          <!-- Contenedor 3: Tunnel -->
+          <rect x="42" y="164" width="230" height="108" rx="9" fill="#ffffff" stroke="#d97706" stroke-width="2"/>
+          <rect x="42" y="164" width="230" height="26" rx="8" fill="#fef3c7"/>
+          <text x="157" y="181" text-anchor="middle" font-size="11.5" font-weight="800" fill="#92400e">3. senderismo_tunnel</text>
+          <text x="157" y="206" text-anchor="middle" font-size="12" font-weight="700" fill="#1f2937">Cloudflared</text>
+          <text x="157" y="224" text-anchor="middle" font-size="10.5" fill="#4b5563">Abre túnel cifrado de SALIDA</text>
+          <text x="157" y="240" text-anchor="middle" font-size="10.5" fill="#4b5563">Sin abrir puertos en tu router</text>
+          <text x="157" y="258" text-anchor="middle" font-size="10" font-weight="700" fill="#b45309">Apunta a → http://proxy:80</text>
+
+          <!-- Contenedor 2: Proxy Nginx -->
+          <rect x="324" y="164" width="230" height="108" rx="9" fill="#ffffff" stroke="#23523b" stroke-width="2"/>
+          <rect x="324" y="164" width="230" height="26" rx="8" fill="#dcfce7"/>
+          <text x="439" y="181" text-anchor="middle" font-size="11.5" font-weight="800" fill="#166534">2. senderismo_proxy</text>
+          <text x="439" y="206" text-anchor="middle" font-size="12" font-weight="700" fill="#1f2937">Nginx (El Portero)</text>
+          <text x="439" y="224" text-anchor="middle" font-size="10.5" fill="#4b5563">Compresión Gzip + WebSockets</text>
+          <text x="439" y="240" text-anchor="middle" font-size="10.5" fill="#4b5563">Pasa cabeceras CF-IP y País</text>
+          <text x="439" y="258" text-anchor="middle" font-size="10" font-weight="700" fill="#15803d">Puerto 80 interno / 8088 local</text>
+
+          <!-- Contenedor 1: Web Blazor -->
+          <rect x="606" y="164" width="232" height="108" rx="9" fill="#ffffff" stroke="#1e4430" stroke-width="2"/>
+          <rect x="606" y="164" width="232" height="26" rx="8" fill="#1e4430"/>
+          <text x="722" y="181" text-anchor="middle" font-size="11.5" font-weight="800" fill="#ffffff">1. senderismo_web</text>
+          <text x="722" y="206" text-anchor="middle" font-size="12" font-weight="700" fill="#1f2937">Tu App Blazor (.NET 9)</text>
+          <text x="722" y="224" text-anchor="middle" font-size="10.5" fill="#4b5563">Portada, Portal, Mapas, Registro</text>
+          <text x="722" y="240" text-anchor="middle" font-size="10.5" fill="#4b5563">Corre sin privilegios (USER app)</text>
+          <text x="722" y="258" text-anchor="middle" font-size="10" font-weight="700" fill="#1e4430">Solo puerto interno 8080</text>
+
+          <!-- Flechas hacia/dentro de Docker -->
+          <path d="M 427 82 L 427 104 L 157 104 L 157 162" fill="none" stroke="#c97a16" stroke-width="2.4" marker-end="url(#arrowOrange)" marker-start="url(#arrowOrange)"/>
+          <text x="292" y="99" text-anchor="middle" font-size="10.5" font-weight="700" fill="#b45309">Túnel cifrado QUIC (de adentro hacia afuera)</text>
+
+          <path d="M 745 82 L 745 104 L 460 104 L 460 162" fill="none" stroke="#15803d" stroke-width="2" stroke-dasharray="4 3" marker-end="url(#arrow)"/>
+
+          <line x1="272" y1="218" x2="322" y2="218" stroke="#23523b" stroke-width="2.2" marker-end="url(#arrow)"/>
+          <line x1="554" y1="218" x2="604" y2="218" stroke="#23523b" stroke-width="2.2" marker-end="url(#arrow)"/>
+
+          <!-- Fila Inferior: Logs locales y Base de Datos -->
+          <rect x="290" y="335" width="260" height="72" rx="9" fill="#faf5ff" stroke="#7c3aed" stroke-width="1.8"/>
+          <text x="420" y="360" text-anchor="middle" font-size="12.5" font-weight="700" fill="#5b21b6">📁 Carpeta Windows ./logs</text>
+          <text x="420" y="378" text-anchor="middle" font-size="10.5" fill="#6d28d9">visitantes.log (IP y País)</text>
+          <text x="420" y="394" text-anchor="middle" font-size="10.5" fill="#6d28d9">nginx/access.log y error.log</text>
+
+          <rect x="595" y="335" width="265" height="72" rx="9" fill="#ecfeff" stroke="#0891b2" stroke-width="1.8"/>
+          <text x="727" y="360" text-anchor="middle" font-size="12.5" font-weight="700" fill="#155e75">🗄️ PostgREST (Render) + PostgreSQL</text>
+          <text x="727" y="378" text-anchor="middle" font-size="10.5" fill="#0e7490">Tablas: agrupaciones, senderistas,</text>
+          <text x="727" y="394" text-anchor="middle" font-size="10.5" fill="#0e7490">rutas, invitaciones_ruta</text>
+
+          <!-- Flechas inferiores -->
+          <line x1="420" y1="272" x2="420" y2="333" stroke="#7c3aed" stroke-width="1.8" stroke-dasharray="4 3" marker-end="url(#arrow)"/>
+          <path d="M 660 272 L 660 310 L 490 310 L 490 333" fill="none" stroke="#7c3aed" stroke-width="1.6" stroke-dasharray="4 3" marker-end="url(#arrow)"/>
+          <line x1="727" y1="272" x2="727" y2="333" stroke="#0891b2" stroke-width="2.2" marker-end="url(#arrow)"/>
+        </svg>
+      </div>
+    </section>
+
+    <!-- SECCIÓN 3: TABLA DE PIEZAS -->
+    <section>
+      <h2>3. Qué hace cada pieza</h2>
+      <table>
+        <thead>
+          <tr>
+            <th style="width: 22%;">Contenedor</th>
+            <th style="width: 18%;">Analogía</th>
+            <th>Responsabilidad exacta</th>
+            <th style="width: 18%;">Puertos</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr>
+            <td><code>senderismo_web</code></td>
+            <td><strong>El Cerebro</strong></td>
+            <td>Tu aplicación Blazor (.NET 9). Renderiza las pantallas, valida credenciales, guarda agrupaciones en PostgreSQL vía PostgREST y registra visitas en <code>visitantes.log</code>. Compilada en 2 etapas (<code>Dockerfile</code>) para ser ligera y segura.</td>
+            <td><code>8080</code> interno (no expuesto directo)</td>
+          </tr>
+          <tr>
+            <td><code>senderismo_proxy</code></td>
+            <td><strong>El Portero</strong></td>
+            <td>Servidor <strong>Nginx</strong>. Recibe peticiones HTTP, comprime recursos (<code>gzip</code>), mantiene los WebSockets (SignalR) de Blazor, aplica cabeceras de seguridad y entrega tráfico a <code>senderismo_web</code>.</td>
+            <td><code>80</code> interno → <code>8088</code> Windows</td>
+          </tr>
+          <tr>
+            <td><code>senderismo_tunnel</code></td>
+            <td><strong>El Puente</strong></td>
+            <td>Cliente <strong>Cloudflared</strong>. Crea un túnel cifrado saliente hacia Cloudflare y trae las visitas de Internet directo a <code>http://proxy:80</code> sin abrir ningún puerto en tu módem/router.</td>
+            <td>Solo conexión saliente</td>
+          </tr>
+        </tbody>
+      </table>
+    </section>
+
+    <!-- SECCIÓN 4: LA MAGIA DE LAS URLS -->
+    <section>
+      <h2>4. ¿Cómo funciona la "magia" de las URLs?</h2>
+      <p>Normalmente nadie en Internet puede entrar a tu PC porque tu router bloquea conexiones entrantes (NAT/Firewall) y no tienes un dominio ni certificado HTTPS propio. <strong>Cloudflare Tunnel invierte el juego:</strong> en lugar de que Internet entre a tu casa, tu contenedor <code>senderismo_tunnel</code> llama <em>hacia afuera</em> a Cloudflare y deja un canal cifrado abierto.</p>
+
+      <div class="qa-list">
+        <div class="qa-item">
+          <strong>🔗 ¿Por qué hay dos URLs distintas?</strong>
+          <code>http://localhost:8088</code> entra directo a <code>senderismo_proxy</code> dentro de tu propia PC (solo tú la ves).<br/>
+          <code>https://....trycloudflare.com</code> entra a Cloudflare → cruza el túnel cifrado → entra a Nginx → llega a tu app Blazor (cualquier persona en el mundo con celular puede entrar con candado HTTPS).
+        </div>
+        <div class="qa-item">
+          <strong>🔄 ¿Por qué cambia la URL de trycloudflare.com cuando reinicio Docker o apago la PC?</strong>
+          Porque usamos <strong>Quick Tunnel</strong> (modo gratuito sin cuenta ni dominio). Es como una extensión temporal prestada por Cloudflare cada vez que enciendes el contenedor.
+        </div>
+        <div class="qa-item">
+          <strong>🌍 ¿Cómo obtener una URL fija en el futuro (ej. https://rutaconamigos.com)?</strong>
+          Solo compras un dominio (~$10–15 USD/año), creas un <strong>Named Tunnel</strong> gratuito en Cloudflare y pegas el token en <code>docker-compose.yml</code>. Tu dirección quedará fija para siempre — y si algún día mudas esto a un servidor VPS en la nube 24/7, te llevas exactamente estos mismos archivos sin cambiar tu código.
+        </div>
+        <div class="qa-item">
+          <strong>🛡️ ¿Cómo sabe visitantes.log el país y la IP real de quien visita?</strong>
+          Cloudflare inyecta automáticamente las cabeceras <code>CF-Connecting-IP</code> y <code>CF-IPCountry</code>. Nginx se las pasa a <code>senderismo_web</code> y tu código las guarda en <code>logs/visitantes.log</code>.
+        </div>
+      </div>
+    </section>
+
+    <!-- SECCIÓN 5: CHULETA DE COMANDOS -->
+    <section>
+      <h2>5. Chuleta práctica de comandos (PowerShell)</h2>
+      <div class="callout" style="margin-bottom: 12px;">
+        <strong>Regla de oro:</strong> Los comandos <code>docker compose ...</code> requieren estar dentro de <code>C:\GASPAR\baches\RutaConAmigosWeb</code>. Los comandos <code>docker logs ...</code> y <code>docker ps</code> funcionan desde cualquier carpeta.
+      </div>
+      <table>
+        <thead>
+          <tr>
+            <th style="width: 34%;">¿Qué quiero hacer?</th>
+            <th>Comando en PowerShell</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr>
+            <td>Entrar a la carpeta del proyecto</td>
+            <td><span class="cmd-code">cd C:\GASPAR\baches\RutaConAmigosWeb</span></td>
+          </tr>
+          <tr>
+            <td>Encender la app y el túnel (sin cambios de código)</td>
+            <td><span class="cmd-code">docker compose up -d</span></td>
+          </tr>
+          <tr>
+            <td>Recompilar tras editar código y reiniciar proxy</td>
+            <td><span class="cmd-code">docker compose up -d --build web; docker compose restart proxy</span></td>
+          </tr>
+          <tr>
+            <td>Ver URL pública activa (desde cualquier carpeta)</td>
+            <td><span class="cmd-code">docker logs senderismo_tunnel 2&gt;&amp;1 | Select-String "https://.*\.trycloudflare\.com" | Select-Object -Last 1</span></td>
+          </tr>
+          <tr>
+            <td>Ver estado de los 3 contenedores</td>
+            <td><span class="cmd-code">docker ps</span></td>
+          </tr>
+          <tr>
+            <td>Ver visitantes en vivo (IP y país)</td>
+            <td><span class="cmd-code">Get-Content C:\GASPAR\baches\RutaConAmigosWeb\logs\visitantes.log -Tail 20 -Wait</span></td>
+          </tr>
+          <tr>
+            <td>Ver logs en vivo de Blazor (.NET)</td>
+            <td><span class="cmd-code">docker logs -f --tail 50 senderismo_web</span></td>
+          </tr>
+          <tr>
+            <td>Apagar todo y desconectar de Internet</td>
+            <td><span class="cmd-code">docker compose down</span></td>
+          </tr>
+        </tbody>
+      </table>
+    </section>
+
+  </main>
+
+  <footer class="footer">
+    Documento de Arquitectura · Senderismo con Amigos (RutaConAmigosWeb) · Presiona <strong>Ctrl + P</strong> o el botón superior para guardar como PDF.
+  </footer>
+
+</div>
+</body>
+</html>

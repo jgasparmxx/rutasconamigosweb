@@ -1,0 +1,607 @@
+@namespace TkSenderismo.Web.Components
+@using Microsoft.AspNetCore.Components.Forms
+@using TkSenderismo.Shared.Models
+@using TkSenderismo.Web.Services
+@inject PostgrestService Postgrest
+@inject NavigationManager Navigation
+
+<div class="agrup-modal-backdrop" @onclick="CerrarSiNoOcupado">
+    <div class="agrup-modal-dialog" @onclick:stopPropagation="true" role="dialog" aria-modal="true" aria-labelledby="agrupModalTitle">
+
+        <!-- =========================================================================
+             CABECERA DEL MODAL + INDICADOR DE PASOS
+             ========================================================================= -->
+        <header class="agrup-modal-header">
+            <div class="agrup-header-brand">
+                <div class="agrup-header-icon" aria-hidden="true">
+                    <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                        <path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2" />
+                        <circle cx="9" cy="7" r="4" />
+                        <path d="M22 21v-2a4 4 0 0 0-3-3.87" />
+                        <path d="M16 3.13a4 4 0 0 1 0 7.75" />
+                    </svg>
+                </div>
+                <div>
+                    <h3 id="agrupModalTitle" class="agrup-modal-title">Registro de Agrupación</h3>
+                    <p class="agrup-modal-subtitle">Únete como club oficial a la comunidad de Senderismo con Amigos</p>
+                </div>
+            </div>
+
+            <button type="button" class="agrup-close-btn" @onclick="CerrarSiNoOcupado" disabled="@isSubmitting" title="Cerrar ventana" aria-label="Cerrar">
+                ✕
+            </button>
+        </header>
+
+        @if (pasoActual < 3)
+        {
+            <div class="agrup-stepper">
+                <div class="agrup-step @(pasoActual == 1 ? "active" : "completed")">
+                    <span class="agrup-step-num">@(pasoActual > 1 ? "✓" : "1")</span>
+                    <span class="agrup-step-label">Reglas y Términos</span>
+                </div>
+                <div class="agrup-step-connector @(pasoActual >= 2 ? "active" : "")"></div>
+                <div class="agrup-step @(pasoActual == 2 ? "active" : "")">
+                    <span class="agrup-step-num">2</span>
+                    <span class="agrup-step-label">Datos del Grupo</span>
+                </div>
+            </div>
+        }
+
+        <!-- =========================================================================
+             CUERPO DEL MODAL
+             ========================================================================= -->
+        <div class="agrup-modal-body">
+
+            @if (pasoActual == 1)
+            {
+                <!-- ===============================================================
+                     PASO 1: REGLAS Y COMPROMISO (LO PRIMERO QUE VE EL USUARIO)
+                     =============================================================== -->
+                <div class="agrup-section-intro">
+                    <span class="agrup-eyebrow">📋 COMPROMISO DE LA COMUNIDAD</span>
+                    <h4 class="agrup-section-heading">Reglas para formar parte como Agrupación</h4>
+                    <p class="agrup-section-desc">
+                        Antes de ingresar los datos de tu grupo, revisa con atención los requisitos mínimos que toda agrupación activa debe cumplir:
+                    </p>
+                </div>
+
+                <div class="agrup-rules-grid">
+                    <div class="agrup-rule-card">
+                        <div class="agrup-rule-badge">01</div>
+                        <div class="agrup-rule-content">
+                            <div class="agrup-rule-title">📅 Al menos 2 salidas al mes</div>
+                            <p class="agrup-rule-text">Mantener actividad constante organizando mínimo dos recorridos mensuales.</p>
+                        </div>
+                    </div>
+
+                    <div class="agrup-rule-card">
+                        <div class="agrup-rule-badge">02</div>
+                        <div class="agrup-rule-content">
+                            <div class="agrup-rule-title">👥 Contar con al menos 10 miembros</div>
+                            <p class="agrup-rule-text">Conformar un grupo activo de al menos diez senderistas registrados.</p>
+                        </div>
+                    </div>
+
+                    <div class="agrup-rule-card">
+                        <div class="agrup-rule-badge">03</div>
+                        <div class="agrup-rule-content">
+                            <div class="agrup-rule-title">🗺️ Registrar 2 senderos nuevos para la comunidad</div>
+                            <p class="agrup-rule-text">Aportar y compartir al menos dos rutas públicas nuevas para enriquecer el catálogo de senderos disponible para todos.</p>
+                        </div>
+                    </div>
+
+                    <div class="agrup-rule-card">
+                        <div class="agrup-rule-badge">04</div>
+                        <div class="agrup-rule-content">
+                            <div class="agrup-rule-title">🛡️ Respetar las reglas establecidas</div>
+                            <p class="agrup-rule-text">Apegarse a los lineamientos de seguridad, respeto y buen uso de la plataforma.</p>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Aviso destacado de permanencia -->
+                <div class="agrup-warning-banner" role="alert">
+                    <span class="agrup-warning-icon">⚠️</span>
+                    <div>
+                        <strong>Aviso importante de permanencia:</strong>
+                        Si la agrupación no cubre estas reglas, será sacada del grupo y dada de baja de la plataforma.
+                    </div>
+                </div>
+
+                <!-- Enlace a Términos y Condiciones (mismo enlace de la app Android) + Aceptación -->
+                <div class="agrup-terms-box">
+                    <div class="agrup-terms-link-row">
+                        <div class="agrup-terms-link-info">
+                            <span class="agrup-terms-doc-icon">📄</span>
+                            <div>
+                                <div class="agrup-terms-link-title">Términos y Condiciones y Aviso de Privacidad</div>
+                                <div class="agrup-terms-link-sub">Consulta el documento oficial antes de continuar</div>
+                            </div>
+                        </div>
+                        <a href="@UrlTerminosYCondiciones" target="_blank" rel="noopener noreferrer" class="agrup-terms-ext-btn">
+                            <span>Ver documento</span>
+                            <span aria-hidden="true">↗</span>
+                        </a>
+                    </div>
+
+                    <label class="agrup-checkbox-label">
+                        <input type="checkbox" class="agrup-checkbox" @bind="aceptaReglas" />
+                        <span>
+                            He leído y me comprometo a cumplir las <strong>reglas de agrupación</strong> y acepto los
+                            <a href="@UrlTerminosYCondiciones" target="_blank" rel="noopener noreferrer" class="agrup-inline-link">Términos y Condiciones</a>.
+                        </span>
+                    </label>
+                </div>
+            }
+            else if (pasoActual == 2)
+            {
+                <!-- ===============================================================
+                     PASO 2: DATOS NECESARIOS (REPRESENTANTE + IDENTIFICACIÓN)
+                     =============================================================== -->
+                <div class="agrup-accepted-strip">
+                    <div class="agrup-accepted-left">
+                        <span class="agrup-accepted-check">✓</span>
+                        <span>Reglas y Términos aceptados</span>
+                    </div>
+                    <div class="agrup-accepted-actions">
+                        <a href="@UrlTerminosYCondiciones" target="_blank" rel="noopener noreferrer" class="agrup-mini-link">
+                            Términos y Condiciones ↗
+                        </a>
+                        <button type="button" class="agrup-mini-btn" @onclick="VolverAReglas" disabled="@isSubmitting">
+                            Ver reglas
+                        </button>
+                    </div>
+                </div>
+
+                @if (!string.IsNullOrWhiteSpace(errorFormulario))
+                {
+                    <div class="agrup-alert agrup-alert-error" role="alert">
+                        <span>⛔</span>
+                        <div>@errorFormulario</div>
+                    </div>
+                }
+
+                <!-- BLOQUE 1: REPRESENTANTE -->
+                <section class="agrup-form-card">
+                    <div class="agrup-form-card-header">
+                        <span class="agrup-form-badge">1</span>
+                        <div>
+                            <h5 class="agrup-form-card-title">Datos del Representante</h5>
+                            <p class="agrup-form-card-hint">
+                                Debe estar previamente registrado como senderista en la app móvil. Verificaremos correo y teléfono antes de registrar el grupo.
+                            </p>
+                        </div>
+                    </div>
+
+                    <div class="agrup-fields-grid">
+                        <div class="agrup-field-group agrup-col-full">
+                            <label class="agrup-label" for="repNombre">Nombre completo del representante <span class="req">*</span></label>
+                            <input id="repNombre" type="text" class="agrup-input" maxlength="150"
+                                   placeholder="Ej. María González López"
+                                   @bind="repNombre" @bind:event="oninput" disabled="@isSubmitting" />
+                        </div>
+
+                        <div class="agrup-field-group">
+                            <label class="agrup-label" for="repEmail">Correo electrónico registrado <span class="req">*</span></label>
+                            <input id="repEmail" type="email" class="agrup-input" maxlength="150"
+                                   placeholder="correo@ejemplo.com"
+                                   value="@repEmail" @oninput="OnEmailChanged" disabled="@isSubmitting" />
+                        </div>
+
+                        <div class="agrup-field-group">
+                            <label class="agrup-label" for="repTelefono">Teléfono registrado <span class="req">*</span></label>
+                            <input id="repTelefono" type="tel" class="agrup-input" maxlength="30"
+                                   placeholder="Ej. 9611234567"
+                                   value="@repTelefono" @oninput="OnTelefonoChanged" disabled="@isSubmitting" />
+                        </div>
+                    </div>
+
+                    <div class="agrup-verify-bar">
+                        <button type="button" class="agrup-btn-verify" @onclick="VerificarRepresentanteAsync" disabled="@(isVerificando || isSubmitting)">
+                            @if (isVerificando)
+                            {
+                                <span class="spinner-border spinner-border-sm" role="status"></span>
+                                <span>Verificando en el sistema...</span>
+                            }
+                            else
+                            {
+                                <span>🔍</span>
+                                <span>Verificar Representante</span>
+                            }
+                        </button>
+                        <span class="agrup-verify-hint">
+                            Al crear el grupo, a este usuario se le asignará automáticamente la nueva agrupación.
+                        </span>
+                    </div>
+
+                    @if (verificacionResultado != null)
+                    {
+                        <div class="agrup-alert @(verificacionResultado.Existe ? "agrup-alert-success" : "agrup-alert-warn") mt-2" role="status">
+                            <span>@(verificacionResultado.Existe ? "✅" : "⚠️")</span>
+                            <div>
+                                @verificacionResultado.Mensaje
+                            </div>
+                        </div>
+                    }
+                </section>
+
+                <!-- BLOQUE 2: IDENTIFICACIÓN DEL GRUPO -->
+                <section class="agrup-form-card">
+                    <div class="agrup-form-card-header">
+                        <span class="agrup-form-badge">2</span>
+                        <div>
+                            <h5 class="agrup-form-card-title">Identificación del Grupo</h5>
+                            <p class="agrup-form-card-hint">
+                                Define la identidad visual y lema con el que reconocerán a tu agrupación en la app y el portal.
+                            </p>
+                        </div>
+                    </div>
+
+                    <div class="agrup-fields-grid">
+                        <div class="agrup-field-group agrup-col-full">
+                            <label class="agrup-label" for="grupoNombre">Nombre de la agrupación <span class="req">*</span></label>
+                            <input id="grupoNombre" type="text" class="agrup-input" maxlength="150"
+                                   placeholder="Ej. Caminantes de la Sierra"
+                                   @bind="grupoNombre" @bind:event="oninput" disabled="@isSubmitting" />
+                        </div>
+
+                        <div class="agrup-field-group agrup-col-full">
+                            <div class="agrup-label-row">
+                                <label class="agrup-label" for="grupoFrase">Frase o lema del grupo <span class="req">*</span></label>
+                                <span class="agrup-char-counter @((grupoFrase?.Length ?? 0) >= 180 ? "near-limit" : "")">
+                                    @(grupoFrase?.Length ?? 0) / 200
+                                </span>
+                            </div>
+                            <input id="grupoFrase" type="text" class="agrup-input" maxlength="200"
+                                   placeholder="Ej. Paso firme, montaña limpia y grandes amigos."
+                                   @bind="grupoFrase" @bind:event="oninput" disabled="@isSubmitting" />
+                        </div>
+
+                        <div class="agrup-field-group agrup-col-full">
+                            <div class="agrup-label-row">
+                                <label class="agrup-label">Logo del grupo <span class="req">*</span></label>
+                                <span class="agrup-transparent-pill">✨ FONDO TRANSPARENTE (PNG / WebP)</span>
+                            </div>
+
+                            <div class="agrup-logo-tip">
+                                <span aria-hidden="true">💡</span>
+                                <span>
+                                    <strong>Requisito importante:</strong> El logo debe tener <strong>fondo transparente</strong> (formato <strong>PNG</strong> o <strong>WebP</strong> sin fondo blanco ni recuadros) para integrarse correctamente en el encabezado de la app y el portal.
+                                </span>
+                            </div>
+
+                            <div class="agrup-logo-upload-area @(string.IsNullOrEmpty(logoDataUri) ? "" : "has-preview")">
+                                @if (!string.IsNullOrEmpty(logoDataUri))
+                                {
+                                    <div class="agrup-logo-preview-row">
+                                        <div class="agrup-logo-checkerboard" title="Cuadrícula para comprobar que el fondo del logo es transparente">
+                                            <img src="@logoDataUri" alt="Vista previa del logo" class="agrup-logo-thumb" />
+                                        </div>
+                                        <div class="agrup-logo-meta">
+                                            <div class="agrup-logo-filename">@logoFileName</div>
+                                            <div class="agrup-logo-filesize">@logoSizeDisplay · Verifica en la cuadrícula que tu logo no tenga fondo sólido</div>
+                                            <div class="agrup-logo-actions">
+                                                <label class="agrup-logo-change-btn" for="logoInput">Cambiar imagen</label>
+                                                <button type="button" class="agrup-logo-remove-btn" @onclick="QuitarLogo" disabled="@isSubmitting">Quitar</button>
+                                            </div>
+                                        </div>
+                                    </div>
+                                }
+                                else
+                                {
+                                    <label for="logoInput" class="agrup-upload-dropzone">
+                                        <span class="agrup-upload-icon">🖼️</span>
+                                        <span class="agrup-upload-title">Haz clic para subir el logo con fondo transparente</span>
+                                        <span class="agrup-upload-sub">Solo formatos con transparencia: <strong>PNG</strong> o <strong>WebP</strong> · Máximo 2 MB</span>
+                                    </label>
+                                }
+
+                                <InputFile id="logoInput" OnChange="OnLogoSelectedAsync" accept="image/png,image/webp" class="agrup-hidden-file" disabled="@isSubmitting" />
+                            </div>
+
+                            @if (!string.IsNullOrWhiteSpace(logoError))
+                            {
+                                <div class="agrup-field-error">@logoError</div>
+                            }
+                        </div>
+                    </div>
+                </section>
+            }
+            else if (pasoActual == 3 && registroExitoso != null)
+            {
+                <!-- ===============================================================
+                     PASO 3: CONFIRMACIÓN DE REGISTRO EXITOSO
+                     =============================================================== -->
+                <div class="agrup-success-state">
+                    <div class="agrup-success-badge">🎉</div>
+                    <h4 class="agrup-success-title">¡Agrupación registrada con éxito!</h4>
+                    <p class="agrup-success-desc">@registroExitoso.Mensaje</p>
+
+                    <div class="agrup-success-card">
+                        @if (!string.IsNullOrEmpty(logoDataUri))
+                        {
+                            <img src="@logoDataUri" alt="@grupoNombre" class="agrup-success-logo" />
+                        }
+                        <div class="agrup-success-info">
+                            <span class="agrup-code-pill">CÓDIGO: @registroExitoso.IdAgrupacion</span>
+                            <div class="agrup-success-name">@grupoNombre</div>
+                            <div class="agrup-success-frase">&ldquo;@grupoFrase&rdquo;</div>
+                            <div class="agrup-success-rep">Representante: <strong>@repNombre</strong> (@repEmail.Trim().ToLowerInvariant())</div>
+                        </div>
+                    </div>
+                </div>
+            }
+
+        </div>
+
+        <!-- =========================================================================
+             PIE DEL MODAL (BOTONES DE ACCIÓN POR PASO)
+             ========================================================================= -->
+        <footer class="agrup-modal-footer">
+            @if (pasoActual == 1)
+            {
+                <button type="button" class="agrup-btn-secondary" @onclick="CerrarSiNoOcupado">
+                    Cancelar
+                </button>
+                <button type="button" class="agrup-btn-primary" @onclick="IrAPasoDatos" disabled="@(!aceptaReglas)">
+                    <span>Acepto las reglas, continuar</span>
+                    <span>&rarr;</span>
+                </button>
+            }
+            else if (pasoActual == 2)
+            {
+                <button type="button" class="agrup-btn-secondary" @onclick="VolverAReglas" disabled="@isSubmitting">
+                    &larr; Regresar a reglas
+                </button>
+                <button type="button" class="agrup-btn-submit" @onclick="RegistrarAgrupacionAsync" disabled="@isSubmitting">
+                    @if (isSubmitting)
+                    {
+                        <span class="spinner-border spinner-border-sm" role="status"></span>
+                        <span>Registrando agrupación...</span>
+                    }
+                    else
+                    {
+                        <span>🏔️</span>
+                        <span>Registrar Agrupación</span>
+                    }
+                </button>
+            }
+            else
+            {
+                <button type="button" class="agrup-btn-secondary" @onclick="CerrarSiNoOcupado">
+                    Cerrar
+                </button>
+                <button type="button" class="agrup-btn-primary" @onclick="IrALogin">
+                    <span>Iniciar Sesión en el Portal</span>
+                    <span>&rarr;</span>
+                </button>
+            }
+        </footer>
+
+    </div>
+</div>
+
+@code {
+    [Parameter] public EventCallback OnClose { get; set; }
+
+    private const string UrlTerminosYCondiciones = "https://jgasparmxx.github.io/tkssenderismo-docs/";
+    private const long MaxLogoBytes = 2 * 1024 * 1024; // 2 MB
+
+    private int pasoActual = 1;
+    private bool aceptaReglas = false;
+
+    // Datos del representante
+    private string repNombre = string.Empty;
+    private string repEmail = string.Empty;
+    private string repTelefono = string.Empty;
+
+    // Verificación previa en senderistas
+    private bool isVerificando = false;
+    private VerificarRepresentanteResponse? verificacionResultado;
+
+    // Datos de identificación del grupo
+    private string grupoNombre = string.Empty;
+    private string grupoFrase = string.Empty;
+    private string? logoDataUri;
+    private string? logoBase64Raw;
+    private string logoFileName = string.Empty;
+    private string logoSizeDisplay = string.Empty;
+    private string? logoError;
+
+    // Estado de envío
+    private bool isSubmitting = false;
+    private string? errorFormulario;
+    private RegistroAgrupacionResponse? registroExitoso;
+
+    private void IrAPasoDatos()
+    {
+        if (!aceptaReglas) return;
+        errorFormulario = null;
+        pasoActual = 2;
+    }
+
+    private void VolverAReglas()
+    {
+        errorFormulario = null;
+        pasoActual = 1;
+    }
+
+    private void OnEmailChanged(ChangeEventArgs e)
+    {
+        repEmail = e.Value?.ToString() ?? string.Empty;
+        verificacionResultado = null;
+        errorFormulario = null;
+    }
+
+    private void OnTelefonoChanged(ChangeEventArgs e)
+    {
+        repTelefono = e.Value?.ToString() ?? string.Empty;
+        verificacionResultado = null;
+        errorFormulario = null;
+    }
+
+    private async Task VerificarRepresentanteAsync()
+    {
+        errorFormulario = null;
+        isVerificando = true;
+        StateHasChanged();
+
+        try
+        {
+            verificacionResultado = await Postgrest.VerificarRepresentanteAsync(repEmail, repTelefono);
+            if (verificacionResultado.Existe && string.IsNullOrWhiteSpace(repNombre) && !string.IsNullOrWhiteSpace(verificacionResultado.NombreEncontrado))
+            {
+                repNombre = verificacionResultado.NombreEncontrado;
+            }
+        }
+        catch (Exception ex)
+        {
+            verificacionResultado = new VerificarRepresentanteResponse
+            {
+                Existe = false,
+                Mensaje = $"No se pudo validar el representante en este momento: {ex.Message}"
+            };
+        }
+        finally
+        {
+            isVerificando = false;
+            StateHasChanged();
+        }
+    }
+
+    private async Task OnLogoSelectedAsync(InputFileChangeEventArgs e)
+    {
+        logoError = null;
+        var file = e.File;
+        if (file == null) return;
+
+        var allowed = new[] { "image/png", "image/webp" };
+        if (!allowed.Contains(file.ContentType, StringComparer.OrdinalIgnoreCase))
+        {
+            logoError = "El logo debe tener fondo transparente. Usa únicamente formato PNG o WebP (JPG no soporta transparencia).";
+            return;
+        }
+
+        if (file.Size > MaxLogoBytes)
+        {
+            logoError = "La imagen supera los 2 MB permitidos. Elige un archivo más ligero.";
+            return;
+        }
+
+        try
+        {
+            using var stream = file.OpenReadStream(MaxLogoBytes);
+            using var ms = new MemoryStream();
+            await stream.CopyToAsync(ms);
+            var bytes = ms.ToArray();
+
+            logoBase64Raw = Convert.ToBase64String(bytes);
+            logoDataUri = $"data:{file.ContentType};base64,{logoBase64Raw}";
+            logoFileName = file.Name;
+            logoSizeDisplay = bytes.Length >= 1024 * 1024
+                ? $"{bytes.Length / (1024.0 * 1024.0):0.00} MB"
+                : $"{bytes.Length / 1024.0:0.0} KB";
+        }
+        catch (Exception ex)
+        {
+            logoError = $"Error al leer la imagen seleccionada: {ex.Message}";
+        }
+    }
+
+    private void QuitarLogo()
+    {
+        logoDataUri = null;
+        logoBase64Raw = null;
+        logoFileName = string.Empty;
+        logoSizeDisplay = string.Empty;
+        logoError = null;
+    }
+
+    private async Task RegistrarAgrupacionAsync()
+    {
+        errorFormulario = null;
+
+        if (string.IsNullOrWhiteSpace(repNombre) || string.IsNullOrWhiteSpace(repEmail) || string.IsNullOrWhiteSpace(repTelefono))
+        {
+            errorFormulario = "Completa todos los datos del representante (nombre, correo y teléfono).";
+            return;
+        }
+
+        if (string.IsNullOrWhiteSpace(grupoNombre))
+        {
+            errorFormulario = "Ingresa el nombre de la agrupación.";
+            return;
+        }
+
+        if (string.IsNullOrWhiteSpace(grupoFrase))
+        {
+            errorFormulario = "Ingresa la frase o lema identificativo de tu grupo.";
+            return;
+        }
+
+        if (string.IsNullOrWhiteSpace(logoBase64Raw))
+        {
+            errorFormulario = "Selecciona una imagen para el logo de la agrupación.";
+            return;
+        }
+
+        isSubmitting = true;
+        StateHasChanged();
+
+        try
+        {
+            // Verificar primero si aún no se verificó o si la verificación anterior falló
+            if (verificacionResultado == null || !verificacionResultado.Existe)
+            {
+                verificacionResultado = await Postgrest.VerificarRepresentanteAsync(repEmail, repTelefono);
+                if (!verificacionResultado.Existe)
+                {
+                    errorFormulario = verificacionResultado.Mensaje;
+                    return;
+                }
+            }
+
+            var req = new RegistroAgrupacionRequest
+            {
+                RepresentanteNombre = repNombre.Trim(),
+                RepresentanteEmail = repEmail.Trim(),
+                RepresentanteTelefono = repTelefono.Trim(),
+                NombreGrupo = grupoNombre.Trim(),
+                Frase = grupoFrase.Trim(),
+                LogoBase64 = logoBase64Raw,
+                AceptaReglas = aceptaReglas
+            };
+
+            var resp = await Postgrest.RegistrarAgrupacionAsync(req);
+            if (!resp.Success)
+            {
+                errorFormulario = resp.Mensaje;
+                return;
+            }
+
+            registroExitoso = resp;
+            pasoActual = 3;
+        }
+        catch (Exception ex)
+        {
+            errorFormulario = $"Error al registrar la agrupación: {ex.Message}";
+        }
+        finally
+        {
+            isSubmitting = false;
+            StateHasChanged();
+        }
+    }
+
+    private async Task CerrarSiNoOcupado()
+    {
+        if (isSubmitting) return;
+        await OnClose.InvokeAsync();
+    }
+
+    private async Task IrALogin()
+    {
+        await OnClose.InvokeAsync();
+        Navigation.NavigateTo("/login");
+    }
+}

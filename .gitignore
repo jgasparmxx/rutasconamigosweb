@@ -1,0 +1,26 @@
+## .NET / Visual Studio
+bin/
+obj/
+*.user
+*.suo
+.vs/
+.vscode/
+
+## Variables de Entorno y Secretos
+.env
+*.local.env
+url_publica_actual.txt
+
+## Archivos temporales locales
+eluerl.txt
+urlpub.bat
+urltemporal.txt
+
+## Docker
+.docker/
+logs/
+*.log
+
+## OS
+Thumbs.db
+.DS_Store

@@ -1,0 +1,598 @@
+@namespace TkSenderismo.Client.Components
+@using TkSenderismo.Shared.Models
+
+<div class="nivel-modal-backdrop" @onclick="Cerrar">
+    <div class="nivel-modal-card nivel-theme-@guiaActiva.Slug" @onclick:stopPropagation="true" role="dialog" aria-modal="true" aria-labelledby="nivelGuiaTitle">
+
+        <!-- =========================================================================
+             1. CABECERA COMPACTA + SELECTOR DE NIVELES
+             ========================================================================= -->
+        <header class="nivel-modal-header">
+            <div class="nivel-header-left">
+                <span class="nivel-icon-pill">@guiaActiva.Icono</span>
+                <div class="nivel-title-wrap">
+                    <div class="nivel-title-line">
+                        <h4 id="nivelGuiaTitle" class="nivel-title">GUÍA DE NIVEL: @guiaActiva.Nombre.ToUpperInvariant()</h4>
+                        @if (!string.IsNullOrWhiteSpace(NombreRuta))
+                        {
+                            <span class="nivel-route-chip" title="Ruta seleccionada">
+                                🗺️ @NombreRuta
+                                @if (DistanciaKm.HasValue && DistanciaKm.Value > 0)
+                                {
+                                    <span>· @DistanciaKm.Value.ToString("0.0") km</span>
+                                }
+                                @if (DesnivelPositivo.HasValue && DesnivelPositivo.Value > 0)
+                                {
+                                    <span>· +@DesnivelPositivo.Value.ToString("0")m</span>
+                                }
+                            </span>
+                        }
+                    </div>
+                </div>
+            </div>
+
+            <div class="nivel-header-right">
+                <div class="nivel-switcher" role="tablist" aria-label="Cambiar nivel de dificultad">
+                    @foreach (var item in NivelSenderismoCatalogo.Todos)
+                    {
+                        var isActive = item.Codigo == guiaActiva.Codigo;
+                        <button type="button"
+                                role="tab"
+                                aria-selected="@isActive"
+                                class="nivel-switch-btn @(isActive ? "active" : "") switch-@item.Slug"
+                                @onclick="() => SeleccionarNivel(item)">
+                            <span>@item.Icono</span>
+                            <span>@item.NombreCorto</span>
+                        </button>
+                    }
+                </div>
+
+                <button type="button" class="nivel-close-btn" @onclick="Cerrar" title="Cerrar guía" aria-label="Cerrar">
+                    ✕
+                </button>
+            </div>
+        </header>
+
+        <!-- =========================================================================
+             2. FRANJA DE CARACTERÍSTICAS DE LA RUTA
+             ========================================================================= -->
+        <div class="nivel-terrain-strip">
+            <div class="nivel-terrain-desc">
+                <span class="nivel-terrain-label">🏔️ CARACTERÍSTICAS DE LA RUTA:</span>
+                <span>@guiaActiva.CaracteristicasTerreno</span>
+            </div>
+            <div class="nivel-terrain-metrics">
+                <span class="nivel-metric-pill">📏 @guiaActiva.RangoDistancia</span>
+                <span class="nivel-metric-pill">⛰️ @guiaActiva.RangoDesnivel</span>
+            </div>
+        </div>
+
+        <!-- =========================================================================
+             3. CUERPO BENTO SIN SCROLL (ROPA + HIDRATACIÓN + ALIMENTO | AVITUALLAMIENTO)
+             ========================================================================= -->
+        <div class="nivel-bento-body">
+
+            <!-- COLUMNA IZQUIERDA: ROPA, HIDRATACIÓN Y ALIMENTACIÓN -->
+            <div class="nivel-bento-col-left">
+
+                <!-- 1. Ropa y Calzado -->
+                <section class="nivel-info-box box-ropa">
+                    <div class="nivel-box-header">
+                        <span class="nivel-box-icon">👕</span>
+                        <h5 class="nivel-box-title">ROPA Y CALZADO RECOMENDADO</h5>
+                    </div>
+                    <ul class="nivel-bullet-list">
+                        @foreach (var item in guiaActiva.CalzadoYVestimenta)
+                        {
+                            <li>@item</li>
+                        }
+                    </ul>
+                </section>
+
+                <!-- 2. Hidratación -->
+                <section class="nivel-info-box box-hidra">
+                    <div class="nivel-box-header">
+                        <span class="nivel-box-icon">💧</span>
+                        <h5 class="nivel-box-title">HIDRATACIÓN</h5>
+                    </div>
+                    <p class="nivel-hidra-text">@guiaActiva.Hidratacion</p>
+                </section>
+
+                <!-- 3. Alimento Ideal -->
+                <section class="nivel-info-box box-alimento">
+                    <div class="nivel-box-header">
+                        <span class="nivel-box-icon">🥪</span>
+                        <h5 class="nivel-box-title">ALIMENTO IDEAL PARA LA RUTA</h5>
+                    </div>
+                    <div class="nivel-food-grid">
+                        <div class="nivel-food-item">
+                            <span class="nivel-food-tag">⚡ @guiaActiva.ComidaMarchaLabel</span>
+                            <p class="nivel-food-text">@guiaActiva.ComidaMarcha</p>
+                        </div>
+                        <div class="nivel-food-item">
+                            <span class="nivel-food-tag">🍽️ @guiaActiva.ComidaIntermediaLabel</span>
+                            <p class="nivel-food-text">@guiaActiva.ComidaIntermedia</p>
+                        </div>
+                    </div>
+                </section>
+
+            </div>
+
+            <!-- COLUMNA DERECHA: AVITUALLAMIENTO Y EQUIPO DE SEGURIDAD -->
+            <div class="nivel-bento-col-right">
+                <section class="nivel-info-box box-equipo h-100">
+                    <div class="nivel-box-header">
+                        <span class="nivel-box-icon">🎒</span>
+                        <h5 class="nivel-box-title">@guiaActiva.TituloEquipo.ToUpperInvariant()</h5>
+                        <span class="nivel-count-badge">@guiaActiva.EquipoYSeguridad.Count ítems</span>
+                    </div>
+                    <ul class="nivel-bullet-list @(guiaActiva.EquipoYSeguridad.Count >= 8 ? "compact-dense" : "")">
+                        @foreach (var eq in guiaActiva.EquipoYSeguridad)
+                        {
+                            <li>@eq</li>
+                        }
+                    </ul>
+                </section>
+            </div>
+
+        </div>
+
+        <!-- =========================================================================
+             4. PIE COMPACTO CON FRASE Y BOTÓN DE CIERRE
+             ========================================================================= -->
+        <footer class="nivel-modal-footer">
+            <span class="nivel-tagline">&ldquo;@guiaActiva.FraseTagline&rdquo;</span>
+            <button type="button" class="nivel-btn-ok" @onclick="Cerrar">
+                Entendido ✓
+            </button>
+        </footer>
+
+    </div>
+</div>
+
+<style>
+    .nivel-modal-backdrop {
+        position: fixed;
+        inset: 0;
+        background: rgba(5, 11, 8, 0.78);
+        backdrop-filter: blur(5px);
+        z-index: 10500;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        padding: 12px;
+        animation: nivelFadeIn 0.16s ease-out;
+    }
+
+    @@keyframes nivelFadeIn {
+        from { opacity: 0; }
+        to { opacity: 1; }
+    }
+
+    .nivel-modal-card {
+        width: 100%;
+        max-width: 900px;
+        max-height: 94vh;
+        background: #0f1b14;
+        border: 1.5px solid #2b4537;
+        border-radius: 13px;
+        box-shadow: 0 22px 56px rgba(0, 0, 0, 0.75);
+        color: #ecf3ee;
+        display: flex;
+        flex-direction: column;
+        overflow: hidden;
+        animation: nivelPopIn 0.18s ease-out;
+    }
+
+    @@keyframes nivelPopIn {
+        from { opacity: 0; transform: scale(0.97) translateY(8px); }
+        to { opacity: 1; transform: scale(1) translateY(0); }
+    }
+
+    /* Acentos sutiles por nivel en borde superior */
+    .nivel-theme-principiante { border-top: 3.5px solid #22c55e; }
+    .nivel-theme-intermedio   { border-top: 3.5px solid #f59e0b; }
+    .nivel-theme-experto      { border-top: 3.5px solid #ef4444; }
+    .nivel-theme-dios         { border-top: 3.5px solid #a855f7; }
+
+    /* Cabecera compacta */
+    .nivel-modal-header {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 10px;
+        padding: 9px 14px;
+        background: #14251c;
+        border-bottom: 1px solid #263f31;
+        flex-shrink: 0;
+        flex-wrap: wrap;
+    }
+
+    .nivel-header-left {
+        display: flex;
+        align-items: center;
+        gap: 9px;
+        min-width: 0;
+        flex: 1 1 auto;
+    }
+
+    .nivel-icon-pill {
+        width: 30px;
+        height: 30px;
+        border-radius: 7px;
+        background: #1d3528;
+        border: 1px solid #355744;
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        font-size: 16px;
+        flex-shrink: 0;
+    }
+
+    .nivel-title-wrap {
+        min-width: 0;
+    }
+
+    .nivel-title-line {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        flex-wrap: wrap;
+    }
+
+    .nivel-title {
+        margin: 0;
+        font-family: var(--font-heading, 'Outfit', sans-serif);
+        font-size: 13.5px;
+        font-weight: 800;
+        letter-spacing: 0.02em;
+        color: #f8faf9;
+    }
+
+    .nivel-route-chip {
+        font-size: 10.5px;
+        font-family: var(--font-mono, monospace);
+        padding: 2px 7px;
+        border-radius: 4px;
+        background: rgba(56, 189, 248, 0.12);
+        border: 1px solid rgba(56, 189, 248, 0.35);
+        color: #7dd3fc;
+        white-space: nowrap;
+        max-width: 260px;
+        overflow: hidden;
+        text-overflow: ellipsis;
+    }
+
+    .nivel-header-right {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        flex-shrink: 0;
+    }
+
+    .nivel-switcher {
+        display: inline-flex;
+        align-items: center;
+        gap: 4px;
+        background: #0b1510;
+        border: 1px solid #243b2e;
+        border-radius: 7px;
+        padding: 2px;
+    }
+
+    .nivel-switch-btn {
+        display: inline-flex;
+        align-items: center;
+        gap: 4px;
+        border: none;
+        background: transparent;
+        color: #9fb4a7;
+        font-size: 10.5px;
+        font-weight: 700;
+        padding: 3px 7px;
+        border-radius: 5px;
+        cursor: pointer;
+        transition: all 0.14s ease;
+        white-space: nowrap;
+    }
+
+    .nivel-switch-btn:hover {
+        color: #ffffff;
+        background: rgba(255, 255, 255, 0.08);
+    }
+
+    .nivel-switch-btn.active {
+        color: #ffffff;
+        box-shadow: 0 1px 4px rgba(0, 0, 0, 0.35);
+    }
+
+    .nivel-switch-btn.active.switch-principiante { background: #15803d; }
+    .nivel-switch-btn.active.switch-intermedio   { background: #b45309; }
+    .nivel-switch-btn.active.switch-experto      { background: #b91c1c; }
+    .nivel-switch-btn.active.switch-dios         { background: #7e22ce; }
+
+    .nivel-close-btn {
+        width: 28px;
+        height: 28px;
+        border-radius: 6px;
+        border: 1px solid #304c3c;
+        background: #1a2f23;
+        color: #cbd5e1;
+        font-size: 13px;
+        font-weight: 700;
+        cursor: pointer;
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        transition: all 0.14s ease;
+    }
+
+    .nivel-close-btn:hover {
+        background: #991b1b;
+        border-color: #ef4444;
+        color: #ffffff;
+    }
+
+    /* Franja de características de la ruta */
+    .nivel-terrain-strip {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 10px;
+        padding: 7px 14px;
+        background: #172b20;
+        border-bottom: 1px solid #264032;
+        font-size: 11.5px;
+        line-height: 1.32;
+        color: #dce8e0;
+        flex-shrink: 0;
+    }
+
+    .nivel-terrain-desc {
+        flex: 1 1 auto;
+    }
+
+    .nivel-terrain-label {
+        font-family: var(--font-heading, 'Outfit', sans-serif);
+        font-weight: 800;
+        font-size: 10.5px;
+        letter-spacing: 0.04em;
+        color: #f3d285;
+        margin-right: 5px;
+    }
+
+    .nivel-terrain-metrics {
+        display: flex;
+        align-items: center;
+        gap: 6px;
+        flex-shrink: 0;
+    }
+
+    .nivel-metric-pill {
+        font-family: var(--font-mono, monospace);
+        font-size: 10.5px;
+        font-weight: 700;
+        padding: 2px 7px;
+        border-radius: 5px;
+        background: #0d1a13;
+        border: 1px solid #31513f;
+        color: #a7f3d0;
+        white-space: nowrap;
+    }
+
+    /* Cuerpo Bento 2 columnas sin scroll en escritorio/laptop */
+    .nivel-bento-body {
+        display: grid;
+        grid-template-columns: 0.96fr 1.04fr;
+        gap: 10px;
+        padding: 11px 14px;
+        background: #0c1610;
+        flex: 1 1 auto;
+        min-height: 0;
+    }
+
+    .nivel-bento-col-left {
+        display: flex;
+        flex-direction: column;
+        gap: 9px;
+        min-width: 0;
+    }
+
+    .nivel-bento-col-right {
+        display: flex;
+        flex-direction: column;
+        min-width: 0;
+    }
+
+    .nivel-info-box {
+        background: #14241b;
+        border: 1px solid #274132;
+        border-radius: 9px;
+        padding: 9px 11px;
+        display: flex;
+        flex-direction: column;
+        gap: 6px;
+    }
+
+    .box-ropa     { border-left: 3px solid #60a5fa; }
+    .box-hidra    { border-left: 3px solid #22d3ee; background: #102629; border-color: #1f4c52; }
+    .box-alimento { border-left: 3px solid #f59e0b; background: #1e1d14; border-color: #463d20; }
+    .box-equipo   { border-left: 3px solid #34d399; }
+
+    .nivel-box-header {
+        display: flex;
+        align-items: center;
+        gap: 6px;
+    }
+
+    .nivel-box-icon {
+        font-size: 14px;
+        line-height: 1;
+    }
+
+    .nivel-box-title {
+        margin: 0;
+        font-family: var(--font-heading, 'Outfit', sans-serif);
+        font-size: 11px;
+        font-weight: 800;
+        letter-spacing: 0.05em;
+        color: #f0f5f2;
+        flex: 1;
+    }
+
+    .nivel-count-badge {
+        font-family: var(--font-mono, monospace);
+        font-size: 9.5px;
+        padding: 1px 6px;
+        border-radius: 10px;
+        background: rgba(52, 211, 153, 0.14);
+        border: 1px solid rgba(52, 211, 153, 0.35);
+        color: #6ee7b7;
+    }
+
+    .nivel-bullet-list {
+        margin: 0;
+        padding-left: 15px;
+        display: flex;
+        flex-direction: column;
+        gap: 4px;
+        font-size: 11.2px;
+        line-height: 1.32;
+        color: #d6e4db;
+    }
+
+    .nivel-bullet-list.compact-dense {
+        gap: 2.5px;
+        font-size: 10.6px;
+        line-height: 1.26;
+    }
+
+    .nivel-bullet-list li::marker {
+        color: #86efac;
+    }
+
+    .nivel-hidra-text {
+        margin: 0;
+        font-size: 11.5px;
+        font-weight: 600;
+        line-height: 1.34;
+        color: #cffafe;
+    }
+
+    .nivel-food-grid {
+        display: flex;
+        flex-direction: column;
+        gap: 6px;
+    }
+
+    .nivel-food-item {
+        background: rgba(0, 0, 0, 0.2);
+        border: 1px solid rgba(245, 158, 11, 0.22);
+        border-radius: 6px;
+        padding: 5px 8px;
+    }
+
+    .nivel-food-tag {
+        display: block;
+        font-size: 10px;
+        font-weight: 800;
+        text-transform: uppercase;
+        letter-spacing: 0.03em;
+        color: #fcd34d;
+        margin-bottom: 2px;
+    }
+
+    .nivel-food-text {
+        margin: 0;
+        font-size: 11px;
+        line-height: 1.3;
+        color: #f3ead3;
+    }
+
+    /* Pie compacto */
+    .nivel-modal-footer {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 10px;
+        padding: 7px 14px;
+        background: #14251c;
+        border-top: 1px solid #263f31;
+        flex-shrink: 0;
+    }
+
+    .nivel-tagline {
+        font-family: 'Lora', Georgia, serif;
+        font-style: italic;
+        font-size: 11.5px;
+        color: #cbd8d0;
+    }
+
+    .nivel-btn-ok {
+        border: 1px solid #3c7c57;
+        background: linear-gradient(135deg, #23573b 0%, #19402b 100%);
+        color: #ffffff;
+        font-family: var(--font-heading, 'Outfit', sans-serif);
+        font-size: 11.5px;
+        font-weight: 800;
+        padding: 5px 14px;
+        border-radius: 6px;
+        cursor: pointer;
+        white-space: nowrap;
+        transition: all 0.15s ease;
+    }
+
+    .nivel-btn-ok:hover {
+        filter: brightness(1.12);
+        transform: translateY(-1px);
+    }
+
+    /* En móviles o pantallas muy estrechas: 1 columna con scroll suave */
+    @@media (max-width: 780px) {
+        .nivel-modal-card {
+            max-height: 92vh;
+        }
+        .nivel-bento-body {
+            grid-template-columns: 1fr;
+            overflow-y: auto;
+        }
+        .nivel-terrain-strip {
+            flex-direction: column;
+            align-items: flex-start;
+            gap: 5px;
+        }
+        .nivel-switcher {
+            flex-wrap: wrap;
+        }
+    }
+</style>
+
+@code {
+    [Parameter] public string? Nivel { get; set; }
+    [Parameter] public string? NombreRuta { get; set; }
+    [Parameter] public double? DistanciaKm { get; set; }
+    [Parameter] public double? DesnivelPositivo { get; set; }
+    [Parameter] public EventCallback OnClose { get; set; }
+
+    private NivelSenderismoGuia guiaActiva = NivelSenderismoCatalogo.Todos[0];
+    private string? ultimoNivelParametro;
+
+    protected override void OnParametersSet()
+    {
+        if (ultimoNivelParametro != Nivel)
+        {
+            ultimoNivelParametro = Nivel;
+            guiaActiva = NivelSenderismoCatalogo.GetByNivel(Nivel);
+        }
+    }
+
+    private void SeleccionarNivel(NivelSenderismoGuia nuevaGuia)
+    {
+        guiaActiva = nuevaGuia;
+    }
+
+    private async Task Cerrar()
+    {
+        await OnClose.InvokeAsync();
+    }
+}

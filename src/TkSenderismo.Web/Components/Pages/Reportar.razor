@@ -1,0 +1,12 @@
+@page "/reportar"
+@rendermode InteractiveServer
+@using TkSenderismo.Client.Components
+@using TkSenderismo.Web.Services
+@inject PostgrestService Postgrest
+
+<PageTitle>Reportar Falta o Contenido | Senderismo con Amigos</PageTitle>
+
+<ReporteFaltaPanel IsModal="false"
+                   Origen="WEB"
+                   OnCargarAgrupaciones="Postgrest.GetAgrupacionesAsync"
+                   OnRegistrarReporte="Postgrest.RegistrarReporteFaltaAsync" />

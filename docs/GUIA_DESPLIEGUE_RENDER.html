@@ -1,0 +1,239 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Guía Paso a Paso: Publicar Gratis con URL Fija en Render</title>
+<style>
+  :root {
+    --forest: #1e4430;
+    --forest-light: #2b5940;
+    --bg: #f6f3ec;
+    --card: #ffffff;
+    --border: #dcd4c3;
+    --text: #1a2920;
+    --muted: #4b5d52;
+    --code-bg: #122018;
+    --code-fg: #dff4e7;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    padding: 24px 16px 48px;
+    background: var(--bg);
+    color: var(--text);
+    font-family: 'Segoe UI', system-ui, -apple-system, sans-serif;
+    line-height: 1.55;
+  }
+  .page {
+    max-width: 920px;
+    margin: 0 auto;
+    background: var(--card);
+    border: 1px solid var(--border);
+    border-radius: 14px;
+    box-shadow: 0 12px 32px rgba(20, 46, 31, 0.10);
+    overflow: hidden;
+  }
+  .hero {
+    background: linear-gradient(135deg, var(--forest) 0%, var(--forest-light) 100%);
+    color: #fff;
+    padding: 24px 30px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 16px;
+    flex-wrap: wrap;
+  }
+  .hero h1 { margin: 0 0 4px 0; font-size: 22px; }
+  .hero p { margin: 0; color: #cfe4d7; font-size: 13px; }
+  .btn-print {
+    background: linear-gradient(135deg, #e07b15 0%, #b45309 100%);
+    color: #fff;
+    border: 1px solid rgba(255,255,255,0.28);
+    border-radius: 8px;
+    padding: 9px 16px;
+    font-size: 13px;
+    font-weight: 700;
+    cursor: pointer;
+    white-space: nowrap;
+  }
+  .content {
+    padding: 24px 30px 32px;
+    display: flex;
+    flex-direction: column;
+    gap: 20px;
+  }
+  .step-card {
+    background: #faf9f5;
+    border: 1px solid var(--border);
+    border-left: 4px solid var(--forest);
+    border-radius: 10px;
+    padding: 15px 18px;
+  }
+  .step-card h2 {
+    margin: 0 0 8px 0;
+    font-size: 16.5px;
+    color: var(--forest);
+  }
+  p, li { font-size: 13.5px; }
+  ol, ul { margin: 6px 0; padding-left: 20px; }
+  li { margin-bottom: 5px; }
+  pre {
+    background: var(--code-bg);
+    color: var(--code-fg);
+    padding: 12px 14px;
+    border-radius: 8px;
+    overflow-x: auto;
+    font-family: Consolas, 'JetBrains Mono', monospace;
+    font-size: 12px;
+    line-height: 1.5;
+    margin: 8px 0;
+  }
+  code {
+    font-family: Consolas, 'JetBrains Mono', monospace;
+    background: #eaf1ec;
+    color: #163d28;
+    padding: 1px 5px;
+    border-radius: 4px;
+    font-size: 12px;
+  }
+  table { width: 100%; border-collapse: collapse; font-size: 12.5px; margin-top: 8px; }
+  th, td { border: 1px solid var(--border); padding: 8px 10px; text-align: left; }
+  th { background: #eaf2ed; color: var(--forest); font-weight: 700; }
+  .callout {
+    background: #fffbeb;
+    border: 1px solid #f2cf84;
+    border-left: 4px solid #d97706;
+    border-radius: 8px;
+    padding: 11px 14px;
+    font-size: 13px;
+    color: #5c3108;
+    margin-top: 8px;
+  }
+  .footer {
+    text-align: center;
+    font-size: 11.5px;
+    color: var(--muted);
+    padding: 12px 20px;
+    border-top: 1px solid var(--border);
+    background: #faf7f0;
+  }
+  @media print {
+    body { background: #fff; padding: 0; }
+    .page { box-shadow: none; border: none; border-radius: 0; max-width: 100%; }
+    .btn-print { display: none !important; }
+    .hero, .step-card, .callout, pre, th { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+    .step-card { break-inside: avoid; }
+  }
+</style>
+</head>
+<body>
+<div class="page">
+  <header class="hero">
+    <div>
+      <h1>Guía Paso a Paso: URL Fija Gratis 24/7 en Render</h1>
+      <p>Despliegue de <strong>Senderismo con Amigos (RutaConAmigosWeb)</strong> con Docker y HTTPS automático</p>
+    </div>
+    <button class="btn-print" onclick="window.print()">🖨️ Exportar a PDF / Imprimir</button>
+  </header>
+
+  <main class="content">
+    <div class="callout">
+      <strong>Ya quedó preparado en tu proyecto:</strong> <code>render.yaml</code> (configuración Docker para Render), <code>docker/web/Dockerfile</code> y <code>.gitignore</code> (protege tu archivo <code>.env</code> y <code>logs/</code> para que tus claves nunca se suban a GitHub).
+    </div>
+
+    <section class="step-card">
+      <h2>Paso 1: Crear repositorio privado en GitHub</h2>
+      <ol>
+        <li>Entra a <strong>https://github.com</strong> con tu cuenta (<code>jgasparmxx</code>).</li>
+        <li>Clic en <strong>+</strong> (arriba a la derecha) → <strong>New repository</strong>.</li>
+        <li>Nombre: <code>RutaConAmigosWeb</code> · Visibilidad: <strong>Private</strong>.</li>
+        <li><strong>No marques</strong> README, .gitignore ni License. Haz clic en <strong>Create repository</strong>.</li>
+      </ol>
+    </section>
+
+    <section class="step-card">
+      <h2>Paso 2: Subir el proyecto desde PowerShell</h2>
+      <p>Ejecuta estos comandos en PowerShell:</p>
+<pre>cd C:\GASPAR\baches\RutaConAmigosWeb
+git init -b main
+git status
+git add .
+git commit -m "Version inicial portal web Senderismo con Amigos"
+git remote add origin https://github.com/jgasparmxx/RutaConAmigosWeb.git
+git push -u origin main</pre>
+      <p><em>Verifica con <code>git status</code> que <code>.env</code> no aparezca en la lista (está protegido por <code>.gitignore</code>).</em></p>
+    </section>
+
+    <section class="step-card">
+      <h2>Paso 3: Crear el Web Service gratuito en Render</h2>
+      <ol>
+        <li>Inicia sesión en <strong>https://dashboard.render.com</strong> (tu misma cuenta de PostgREST).</li>
+        <li>Clic en <strong>+ New</strong> → <strong>Web Service</strong>.</li>
+        <li>Conecta el repositorio <code>jgasparmxx/RutaConAmigosWeb</code> (si no sale, da clic en <em>Configure GitHub App</em>).</li>
+        <li>Configura:
+          <ul>
+            <li><strong>Name:</strong> <code>senderismo-con-amigos</code> (definirá tu URL fija: <code>https://senderismo-con-amigos.onrender.com</code>)</li>
+            <li><strong>Region:</strong> la misma región de tu PostgREST</li>
+            <li><strong>Branch:</strong> <code>main</code></li>
+            <li><strong>Language / Runtime:</strong> <strong>Docker</strong></li>
+            <li><strong>Dockerfile Path:</strong> <code>./docker/web/Dockerfile</code></li>
+            <li><strong>Docker Build Context:</strong> <code>.</code></li>
+            <li><strong>Instance Type:</strong> <strong>Free ($0 / mes)</strong></li>
+          </ul>
+        </li>
+      </ol>
+    </section>
+
+    <section class="step-card">
+      <h2>Paso 4: Configurar las Variables de Entorno en Render</h2>
+      <p>En la sección <strong>Environment Variables</strong> agrega estas 7 llaves (respetando el doble guion bajo <code>__</code>):</p>
+      <table>
+        <thead>
+          <tr><th>Key (Nombre exacto)</th><th>Value (Valor)</th></tr>
+        </thead>
+        <tbody>
+          <tr><td><code>PORT</code></td><td><code>8080</code></td></tr>
+          <tr><td><code>ASPNETCORE_HTTP_PORTS</code></td><td><code>8080</code></td></tr>
+          <tr><td><code>ASPNETCORE_ENVIRONMENT</code></td><td><code>Production</code></td></tr>
+          <tr><td><code>ApiSettings__BaseUrl</code></td><td><code>https://postgrest-latest-09dh.onrender.com</code></td></tr>
+          <tr><td><code>ApiSettings__JwtSecret</code></td><td><em>Copia <code>JWT_SECRET</code> de tu archivo <code>.env</code></em></td></tr>
+          <tr><td><code>CloudinarySettings__CloudName</code></td><td><em>Copia <code>CLOUDINARY_CLOUD_NAME</code> de tu <code>.env</code></em></td></tr>
+          <tr><td><code>CloudinarySettings__ApiKey</code></td><td><em>Copia <code>CLOUDINARY_API_KEY</code> de tu <code>.env</code></em></td></tr>
+        </tbody>
+      </table>
+    </section>
+
+    <section class="step-card">
+      <h2>Paso 5: Desplegar y probar tu URL fija</h2>
+      <ol>
+        <li>Haz clic en <strong>Deploy Web Service</strong> (la primera compilación tarda 3–5 minutos).</li>
+        <li>Cuando aparezca <strong>Your service is live</strong>, tu sitio quedará activo 24/7 en:
+          <ul>
+            <li><strong>Portada:</strong> <code>https://senderismo-con-amigos.onrender.com</code></li>
+            <li><strong>Reportes directo:</strong> <code>https://senderismo-con-amigos.onrender.com/reportar</code></li>
+          </ul>
+        </li>
+        <li>Pega la URL de <code>/reportar</code> en tus Condiciones de Uso (<code>tkssenderismo-docs</code>) y en Google Play / App Store.</li>
+      </ol>
+    </section>
+
+    <section class="step-card">
+      <h2>Paso 6: Cómo actualizar el sitio en el futuro</h2>
+      <p>Cada vez que hagamos un cambio en el código, solo ejecuta en PowerShell y Render publica solo:</p>
+<pre>cd C:\GASPAR\baches\RutaConAmigosWeb
+git add .
+git commit -m "Actualizacion del portal"
+git push</pre>
+      <div class="callout">
+        <strong>Sobre el Plan Free de Render:</strong> Es $0/mes con HTTPS y WebSockets incluidos. Si nadie visita el sitio durante 15 minutos, el servicio entra en reposo y la primera visita tarda ~30–50 segundos en despertarlo (igual que tu PostgREST). Cuando quieras respuesta instantánea 24/7 o dominio propio (<code>rutaconamigos.com</code>), podrás activarlo desde el mismo panel sin cambiar tu código.
+      </div>
+    </section>
+  </main>
+
+  <footer class="footer">
+    Guía de Despliegue · Senderismo con Amigos (RutaConAmigosWeb) · Presiona Ctrl+P o el botón superior para exportar a PDF.
+  </footer>
+</div>
+</body>
+</html>

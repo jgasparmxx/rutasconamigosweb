@@ -1,0 +1,26 @@
+@inherits LayoutComponentBase
+
+<div class="site-container">
+    <!-- Header Interactivo con Logo de Agrupación, Nombre y Frase al Extremo -->
+    <TkSenderismo.Client.Components.SiteHeader />
+
+    <main class="main-content">
+        @Body
+    </main>
+
+    <!-- Footer con Copyright a la izquierda y descripción a la derecha sobre marca de agua -->
+    <footer class="footer-senderismo">
+        <div class="footer-inner">
+            <div class="footer-col-left">
+                <span class="copyright-text">
+                    &copy; @DateTime.UtcNow.Year <strong>Tekins</strong> &mdash; Todos los derechos reservados.
+                </span>
+            </div>
+            <div class="footer-col-right">
+                <span class="footer-subtitle">
+                    Senderismo con Amigos &bull; Ecosistema Móvil y Portal Web de Consulta
+                </span>
+            </div>
+        </div>
+    </footer>
+</div>
