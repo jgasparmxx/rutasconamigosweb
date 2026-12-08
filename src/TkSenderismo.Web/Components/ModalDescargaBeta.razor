@@ -1,0 +1,508 @@
+@namespace TkSenderismo.Web.Components
+@inject IConfiguration Config
+
+<div class="beta-modal-backdrop" @onclick="Cerrar">
+    <div class="beta-modal-dialog" @onclick:stopPropagation="true" role="dialog" aria-modal="true" aria-labelledby="betaModalTitle">
+
+        <!-- CABECERA -->
+        <header class="beta-modal-header">
+            <div class="beta-header-brand">
+                <div class="beta-header-icon @(EsAndroid ? "icon-android" : "icon-ios")" aria-hidden="true">
+                    @if (EsAndroid)
+                    {
+                        <svg width="22" height="22" fill="currentColor" viewBox="0 0 16 16">
+                            <path d="M2.76 3.061a.5.5 0 0 1 .679.2l1.283 2.222A6.474 6.474 0 0 1 8 5c1.242 0 2.392.35 3.278.483l1.283-2.222a.5.5 0 1 1 .866.5l-1.25 2.165A6.471 6.471 0 0 1 14.5 10.5v.5h-13v-.5c0-1.956.86-3.712 2.223-4.912l-1.25-2.165a.5.5 0 0 1 .287-.362zM5.5 8.5a.75.75 0 1 0 0-1.5.75.75 0 0 0 0 1.5zm5 0a.75.75 0 1 0 0-1.5.75.75 0 0 0 0 1.5z"/>
+                        </svg>
+                    }
+                    else
+                    {
+                        <svg width="21" height="21" fill="currentColor" viewBox="0 0 16 16">
+                            <path d="M11.182.008C11.148-.03 9.923.023 8.857 1.18c-1.066 1.156-.902 2.482-.878 2.516.024.034 1.52.087 2.475-1.258.955-1.345.762-2.391.728-2.43zm3.314 11.733c-.048-.096-2.325-1.234-2.113-3.422.212-2.189 1.675-2.789 1.698-2.854.023-.065-.597-.79-1.254-1.157a3.692 3.692 0 0 0-1.563-.434c-.108-.003-.483-.095-1.254.116-.508.139-1.653.589-1.968.607-.316.018-1.256-.522-2.267-.665-.937-.133-1.752.126-2.352.571-1.037.768-1.879 2.247-1.879 4.256 0 2.01.69 4.195 1.574 5.378.884 1.183 1.956 2.086 2.87 2.086.914 0 1.253-.611 2.378-.611 1.125 0 1.442.611 2.396.611.954 0 2.02-.976 2.895-2.179.37-.51.782-1.18 1.045-1.794l-.228-.106z"/>
+                        </svg>
+                    }
+                </div>
+                <div>
+                    <span class="beta-eyebrow">🧪 PROGRAMA DE PROBADORES BETA</span>
+                    <h3 id="betaModalTitle" class="beta-modal-title">
+                        @(EsAndroid ? "Instalar App Beta para Android" : "Probar App Beta para iPhone (iOS)")
+                    </h3>
+                </div>
+            </div>
+
+            <button type="button" class="beta-close-btn" @onclick="Cerrar" title="Cerrar" aria-label="Cerrar">✕</button>
+        </header>
+
+        <!-- CUERPO COMPACTO -->
+        <div class="beta-modal-body">
+            <p class="beta-lead">
+                Estas aplicaciones se encuentran en <strong>fase de pruebas (Beta)</strong> y tu apoyo en el sendero es fundamental: cualquier comentario, sugerencia o falla que detectes nos ayudará a perfeccionar <strong>Senderismo con Amigos</strong>.
+            </p>
+
+            <!-- Guía rápida de instalación según plataforma -->
+            <div class="beta-steps-box">
+                @if (EsAndroid)
+                {
+                    <div class="beta-step-line"><span class="beta-num">1</span> Descarga el archivo oficial <code>tksenderismo.apk</code> con el botón inferior.</div>
+                    <div class="beta-step-line"><span class="beta-num">2</span> Ábrelo en tu Android y permite <em>"Instalar aplicaciones desconocidas"</em> si tu teléfono lo solicita.</div>
+                }
+                else
+                {
+                    <div class="beta-step-line"><span class="beta-num">1</span> Abre <strong>Apple TestFlight</strong> (la app oficial de Apple para probar aplicaciones Beta en iPhone).</div>
+                    <div class="beta-step-line"><span class="beta-num">2</span> Instala <em>Senderismo con Amigos</em> desde TestFlight y regístrate con tu correo.</div>
+                }
+            </div>
+
+            <!-- Recompensa destacada: Licencia Definitiva con privilegios -->
+            <div class="beta-reward-card">
+                <div class="beta-reward-icon" aria-hidden="true">🏆</div>
+                <div class="beta-reward-content">
+                    <strong class="beta-reward-title">Recompensa exclusiva para probadores</strong>
+                    <p class="beta-reward-text">
+                        Al terminar la etapa de pruebas, quienes nos apoyen probando la app recibirán una <strong>Licencia Definitiva</strong> con <strong>privilegios adicionales sobre la versión estándar</strong>.
+                    </p>
+                </div>
+            </div>
+
+            <!-- Canales directos para enviar comentarios -->
+            <div class="beta-contact-section">
+                <div class="beta-contact-heading">
+                    📩 Envíanos tus comentarios, sugerencias o reportes <span class="beta-contact-tip">(incluye el correo con el que te registraste en la app)</span>:
+                </div>
+
+                <div class="beta-contact-grid">
+                    <a href="@MailtoUrl" class="beta-contact-btn btn-beta-mail" title="Enviar correo con comentarios Beta">
+                        <span class="beta-contact-ico">📧</span>
+                        <div class="beta-contact-txt">
+                            <span class="beta-contact-lbl">Correo electrónico</span>
+                            <span class="beta-contact-val">jgasparmxx@gmail.com</span>
+                        </div>
+                        <span class="beta-ext">↗</span>
+                    </a>
+
+                    <a href="@WhatsAppUrl" target="_blank" rel="noopener noreferrer" class="beta-contact-btn btn-beta-wa" title="Contactar por WhatsApp al alias sirmartillo">
+                        <span class="beta-contact-ico">💬</span>
+                        <div class="beta-contact-txt">
+                            <span class="beta-contact-lbl">WhatsApp directo</span>
+                            <span class="beta-contact-val">Alias: sirmartillo</span>
+                        </div>
+                        <span class="beta-ext">↗</span>
+                    </a>
+                </div>
+            </div>
+        </div>
+
+        <!-- PIE CON ACCIÓN PRINCIPAL DE DESCARGA -->
+        <footer class="beta-modal-footer">
+            <button type="button" class="beta-btn-cancel" @onclick="Cerrar">Cerrar</button>
+
+            @if (EsAndroid)
+            {
+                <a href="/tksenderismo.apk" download="tksenderismo.apk" class="beta-btn-cta cta-android" @onclick="Cerrar">
+                    <span>⬇️</span>
+                    <span>Descargar Beta Android (APK)</span>
+                </a>
+            }
+            else
+            {
+                <a href="@TestFlightUrl" target="_blank" rel="noopener noreferrer" class="beta-btn-cta cta-ios" @onclick="Cerrar">
+                    <span>🍎</span>
+                    <span>Abrir Apple TestFlight (iOS)</span>
+                    <span>↗</span>
+                </a>
+            }
+        </footer>
+
+    </div>
+</div>
+
+<style>
+    .beta-modal-backdrop {
+        position: fixed;
+        inset: 0;
+        background: rgba(14, 28, 20, 0.78);
+        backdrop-filter: blur(6px);
+        z-index: 10070;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        padding: 14px;
+        animation: betaFade 0.16s ease-out;
+    }
+
+    @@keyframes betaFade {
+        from { opacity: 0; }
+        to { opacity: 1; }
+    }
+
+    .beta-modal-dialog {
+        width: 100%;
+        max-width: 560px;
+        max-height: 92vh;
+        background: #faf7f0;
+        color: #1a2920;
+        border-radius: 14px;
+        border: 1.5px solid #d7ccb7;
+        box-shadow: 0 24px 56px rgba(0, 0, 0, 0.46);
+        display: flex;
+        flex-direction: column;
+        overflow: hidden;
+        animation: betaPop 0.18s ease-out;
+    }
+
+    @@keyframes betaPop {
+        from { opacity: 0; transform: translateY(10px) scale(0.98); }
+        to { opacity: 1; transform: translateY(0) scale(1); }
+    }
+
+    .beta-modal-header {
+        background: linear-gradient(135deg, #1d422f 0%, #2a5940 100%);
+        color: #ffffff;
+        padding: 13px 16px;
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 10px;
+        flex-shrink: 0;
+    }
+
+    .beta-header-brand {
+        display: flex;
+        align-items: center;
+        gap: 11px;
+        min-width: 0;
+    }
+
+    .beta-header-icon {
+        width: 40px;
+        height: 40px;
+        border-radius: 10px;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        flex-shrink: 0;
+        border: 1px solid rgba(255, 255, 255, 0.25);
+    }
+
+    .beta-header-icon.icon-android {
+        background: #166534;
+        color: #bbf7d0;
+    }
+
+    .beta-header-icon.icon-ios {
+        background: #1e293b;
+        color: #f8fafc;
+    }
+
+    .beta-eyebrow {
+        display: block;
+        font-family: var(--font-mono, monospace);
+        font-size: 9.5px;
+        font-weight: 700;
+        letter-spacing: 0.05em;
+        color: #fde68a;
+    }
+
+    .beta-modal-title {
+        font-family: var(--font-heading, 'Outfit', sans-serif);
+        font-size: 16.5px;
+        font-weight: 800;
+        margin: 1px 0 0 0;
+        line-height: 1.2;
+        color: #ffffff;
+    }
+
+    .beta-close-btn {
+        width: 30px;
+        height: 30px;
+        border-radius: 8px;
+        border: 1px solid rgba(255, 255, 255, 0.25);
+        background: rgba(255, 255, 255, 0.12);
+        color: #ffffff;
+        font-size: 14px;
+        font-weight: 700;
+        cursor: pointer;
+        flex-shrink: 0;
+    }
+    .beta-close-btn:hover { background: rgba(255, 255, 255, 0.24); }
+
+    .beta-modal-body {
+        padding: 15px 18px;
+        display: flex;
+        flex-direction: column;
+        gap: 11px;
+        overflow-y: auto;
+    }
+
+    .beta-lead {
+        margin: 0;
+        font-size: 12.8px;
+        line-height: 1.46;
+        color: #25382c;
+    }
+
+    .beta-steps-box {
+        background: #ffffff;
+        border: 1px solid #dfd6c5;
+        border-radius: 9px;
+        padding: 9px 12px;
+        display: flex;
+        flex-direction: column;
+        gap: 6px;
+        font-size: 12px;
+        color: #2f4337;
+    }
+
+    .beta-step-line {
+        display: flex;
+        align-items: flex-start;
+        gap: 8px;
+        line-height: 1.38;
+    }
+
+    .beta-num {
+        width: 19px;
+        height: 19px;
+        border-radius: 50%;
+        background: #23523b;
+        color: #ffffff;
+        font-size: 10.5px;
+        font-weight: 800;
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        flex-shrink: 0;
+        margin-top: 1px;
+    }
+
+    .beta-reward-card {
+        display: flex;
+        align-items: flex-start;
+        gap: 11px;
+        background: linear-gradient(135deg, #fffbeb 0%, #fef3c7 100%);
+        border: 1.5px solid #e7be67;
+        border-left: 4px solid #d97706;
+        border-radius: 10px;
+        padding: 10px 13px;
+    }
+
+    .beta-reward-icon {
+        font-size: 24px;
+        line-height: 1.1;
+        flex-shrink: 0;
+    }
+
+    .beta-reward-title {
+        display: block;
+        font-family: var(--font-heading, 'Outfit', sans-serif);
+        font-size: 13px;
+        font-weight: 800;
+        color: #78350f;
+        margin-bottom: 2px;
+    }
+
+    .beta-reward-text {
+        margin: 0;
+        font-size: 12px;
+        line-height: 1.42;
+        color: #6b350c;
+    }
+
+    .beta-contact-section {
+        display: flex;
+        flex-direction: column;
+        gap: 8px;
+    }
+
+    .beta-contact-heading {
+        font-size: 12px;
+        font-weight: 700;
+        color: #1f3428;
+        line-height: 1.35;
+    }
+
+    .beta-contact-tip {
+        font-weight: 500;
+        color: #54685c;
+        font-size: 11.2px;
+    }
+
+    .beta-contact-grid {
+        display: grid;
+        grid-template-columns: repeat(2, 1fr);
+        gap: 8px;
+    }
+
+    .beta-contact-btn {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        padding: 8px 10px;
+        border-radius: 8px;
+        text-decoration: none;
+        transition: all 0.15s ease;
+        border: 1.5px solid transparent;
+    }
+
+    .btn-beta-mail {
+        background: #ffffff;
+        border-color: #cbd5e1;
+        color: #1e293b !important;
+    }
+    .btn-beta-mail:hover {
+        background: #f1f5f9;
+        border-color: #23523b;
+        transform: translateY(-1px);
+    }
+
+    .btn-beta-wa {
+        background: #ecfdf5;
+        border-color: #86efac;
+        color: #14532d !important;
+    }
+    .btn-beta-wa:hover {
+        background: #dcfce7;
+        border-color: #16a34a;
+        transform: translateY(-1px);
+    }
+
+    .beta-contact-ico {
+        font-size: 18px;
+        flex-shrink: 0;
+    }
+
+    .beta-contact-txt {
+        display: flex;
+        flex-direction: column;
+        min-width: 0;
+        flex: 1;
+        line-height: 1.2;
+    }
+
+    .beta-contact-lbl {
+        font-size: 10px;
+        font-weight: 700;
+        text-transform: uppercase;
+        letter-spacing: 0.03em;
+        opacity: 0.78;
+    }
+
+    .beta-contact-val {
+        font-size: 11.5px;
+        font-weight: 800;
+        white-space: nowrap;
+        overflow: hidden;
+        text-overflow: ellipsis;
+    }
+
+    .beta-ext {
+        font-size: 12px;
+        font-weight: 800;
+        opacity: 0.75;
+    }
+
+    .beta-modal-footer {
+        padding: 11px 16px;
+        background: #efe8da;
+        border-top: 1px solid #dbd0bc;
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 10px;
+        flex-shrink: 0;
+    }
+
+    .beta-btn-cancel {
+        padding: 8px 14px;
+        border-radius: 7px;
+        border: 1px solid #c3b7a0;
+        background: #ffffff;
+        color: #2b3e33;
+        font-size: 12.5px;
+        font-weight: 700;
+        cursor: pointer;
+    }
+    .beta-btn-cancel:hover { background: #e8e0cf; }
+
+    .beta-btn-cta {
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        gap: 7px;
+        padding: 9px 16px;
+        border-radius: 8px;
+        color: #ffffff !important;
+        font-family: var(--font-heading, 'Outfit', sans-serif);
+        font-size: 13px;
+        font-weight: 800;
+        text-decoration: none;
+        transition: all 0.16s ease;
+    }
+
+    .cta-android {
+        background: linear-gradient(135deg, #166534 0%, #14532d 100%);
+        box-shadow: 0 3px 10px rgba(22, 101, 52, 0.34);
+    }
+
+    .cta-ios {
+        background: linear-gradient(135deg, #1e293b 0%, #0f172a 100%);
+        box-shadow: 0 3px 10px rgba(15, 23, 42, 0.34);
+    }
+
+    .beta-btn-cta:hover {
+        filter: brightness(1.1);
+        transform: translateY(-1px);
+    }
+
+    @@media (max-width: 540px) {
+        .beta-contact-grid {
+            grid-template-columns: 1fr;
+        }
+        .beta-modal-footer {
+            flex-direction: column-reverse;
+            align-items: stretch;
+        }
+        .beta-btn-cta,
+        .beta-btn-cancel {
+            width: 100%;
+            text-align: center;
+        }
+    }
+</style>
+
+@code {
+    [Parameter] public string Plataforma { get; set; } = "ANDROID";
+    [Parameter] public EventCallback OnClose { get; set; }
+
+    private bool EsAndroid => string.Equals(Plataforma, "ANDROID", StringComparison.OrdinalIgnoreCase);
+
+    private const string MailtoUrl = "mailto:jgasparmxx@gmail.com?subject=Feedback%20Beta%20Senderismo%20con%20Amigos&body=Hola%20equipo%2C%0A%0ACorreo%20registrado%20en%20la%20app%3A%20%0AComentario%20o%20sugerencia%3A%20";
+
+    private string WhatsAppUrl
+    {
+        get
+        {
+            var configured = Config["BetaSettings:WhatsAppUrl"] ?? Config["BETA_WHATSAPP_URL"];
+            if (!string.IsNullOrWhiteSpace(configured))
+                return configured.Trim();
+
+            return "https://api.whatsapp.com/send?text=Hola%20sirmartillo%2C%20estoy%20probando%20la%20app%20Beta%20de%20Senderismo%20con%20Amigos.%20Mi%20correo%20registrado%20es%3A%20";
+        }
+    }
+
+    private string TestFlightUrl
+    {
+        get
+        {
+            var configured = Config["BetaSettings:TestFlightUrl"] ?? Config["BETA_TESTFLIGHT_URL"];
+            if (!string.IsNullOrWhiteSpace(configured))
+                return configured.Trim();
+
+            return "https://testflight.apple.com/";
+        }
+    }
+
+    private async Task Cerrar()
+    {
+        await OnClose.InvokeAsync();
+    }
+}

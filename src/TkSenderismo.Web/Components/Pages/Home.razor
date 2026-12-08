@@ -227,40 +227,39 @@
                 </button>
             </div>
 
-            <!-- TARJETA 3 (INFERIOR): REGISTRO Y DESCARGA DE APLICACIONES MÓVILES -->
+            <!-- TARJETA 3 (INFERIOR): PROBADORES BETA Y DESCARGA DE APLICACIONES MÓVILES -->
             <div class="sidebar-card-box download-box">
                 <div class="notice-register-section">
                     <strong class="notice-register-title">
-                        ¿AÚN NO TE HAS REGISTRADO?
+                        🧪 APPS EN PRUEBAS (BETA) · ¡APÓYANOS!
                     </strong>
                     <p class="notice-register-text">
-                        Para unirte a salidas de grupo y ver todas las rutas de tu club, 
-                        te invitamos a instalar nuestra app móvil oficial:
+                        Prueba nuestra app móvil, comparte tu feedback y gana una <strong>Licencia Definitiva con privilegios</strong>:
                     </p>
                 </div>
 
                 <div class="downloads-grid-two-cols">
-                    <!-- Columna 1: Android APK -->
-                    <a href="/tksenderismo.apk" download="tksenderismo.apk" class="btn-download-col" title="Instalar App Android (APK Oficial)">
+                    <!-- Columna 1: Android APK Beta -->
+                    <button type="button" class="btn-download-col" @onclick='() => AbrirModalBeta("ANDROID")' title="Instalar App Beta Android (APK)">
                         <svg width="22" height="22" fill="currentColor" viewBox="0 0 16 16" style="flex-shrink: 0; color: #166534;">
                             <path d="M2.76 3.061a.5.5 0 0 1 .679.2l1.283 2.222A6.474 6.474 0 0 1 8 5c1.242 0 2.392.35 3.278.483l1.283-2.222a.5.5 0 1 1 .866.5l-1.25 2.165A6.471 6.471 0 0 1 14.5 10.5v.5h-13v-.5c0-1.956.86-3.712 2.223-4.912l-1.25-2.165a.5.5 0 0 1 .287-.362zM5.5 8.5a.75.75 0 1 0 0-1.5.75.75 0 0 0 0 1.5zm5 0a.75.75 0 1 0 0-1.5.75.75 0 0 0 0 1.5z"/>
                         </svg>
                         <div class="btn-download-text">
                             <span class="btn-download-platform">Android</span>
-                            <span class="btn-download-sub">APK Directo</span>
+                            <span class="btn-download-sub">Beta APK</span>
                         </div>
-                    </a>
+                    </button>
 
-                    <!-- Columna 2: Apple iOS -->
-                    <a href="https://testflight.apple.com/" target="_blank" rel="noopener noreferrer" class="btn-download-col" title="Instalar App iPhone (Apple iOS)">
+                    <!-- Columna 2: Apple iOS TestFlight Beta -->
+                    <button type="button" class="btn-download-col" @onclick='() => AbrirModalBeta("IOS")' title="Probar App Beta iPhone (TestFlight)">
                         <svg width="22" height="22" fill="currentColor" viewBox="0 0 16 16" style="flex-shrink: 0; color: #334155;">
                             <path d="M11.182.008C11.148-.03 9.923.023 8.857 1.18c-1.066 1.156-.902 2.482-.878 2.516.024.034 1.52.087 2.475-1.258.955-1.345.762-2.391.728-2.43zm3.314 11.733c-.048-.096-2.325-1.234-2.113-3.422.212-2.189 1.675-2.789 1.698-2.854.023-.065-.597-.79-1.254-1.157a3.692 3.692 0 0 0-1.563-.434c-.108-.003-.483-.095-1.254.116-.508.139-1.653.589-1.968.607-.316.018-1.256-.522-2.267-.665-.937-.133-1.752.126-2.352.571-1.037.768-1.879 2.247-1.879 4.256 0 2.01.69 4.195 1.574 5.378.884 1.183 1.956 2.086 2.87 2.086.914 0 1.253-.611 2.378-.611 1.125 0 1.442.611 2.396.611.954 0 2.02-.976 2.895-2.179.37-.51.782-1.18 1.045-1.794l-.228-.106z"/>
                         </svg>
                         <div class="btn-download-text">
                             <span class="btn-download-platform">iPhone</span>
-                            <span class="btn-download-sub">Apple iOS</span>
+                            <span class="btn-download-sub">Beta iOS</span>
                         </div>
-                    </a>
+                    </button>
                 </div>
             </div>
 
@@ -299,12 +298,22 @@
                        OnRegistrarReporte="Postgrest.RegistrarReporteFaltaAsync" />
 }
 
+<!-- =========================================================================
+     POPUP INTERACTIVO DE DESCARGA BETA Y PROGRAMA DE PROBADORES
+     ========================================================================= -->
+@if (!string.IsNullOrEmpty(plataformaBetaSeleccionada))
+{
+    <ModalDescargaBeta Plataforma="@plataformaBetaSeleccionada"
+                       OnClose="CerrarModalBeta" />
+}
+
 @code {
     private string idRutaMuestra = "CAMPA";
     private RutaDetalleDesencriptadaDto? selectedRutaDetalle;
     private bool isLoadingRutaMuestra = false;
     private bool mostrarModalRegistroAgrupacion = false;
     private bool mostrarModalReporteFalta = false;
+    private string? plataformaBetaSeleccionada;
 
     protected override async Task OnAfterRenderAsync(bool firstRender)
     {
@@ -363,5 +372,15 @@
     private void CerrarReporteFalta()
     {
         mostrarModalReporteFalta = false;
+    }
+
+    private void AbrirModalBeta(string plataforma)
+    {
+        plataformaBetaSeleccionada = plataforma;
+    }
+
+    private void CerrarModalBeta()
+    {
+        plataformaBetaSeleccionada = null;
     }
 }

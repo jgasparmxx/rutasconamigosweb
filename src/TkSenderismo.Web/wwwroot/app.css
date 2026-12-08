@@ -424,6 +424,9 @@ body {
     text-decoration: none;
     box-shadow: 0 3px 8px rgba(28, 54, 38, 0.10);
     transition: all 0.15s ease;
+    cursor: pointer;
+    width: 100%;
+    font-family: var(--font-body);
 }
 
 .btn-download-col:hover {
