@@ -1604,12 +1604,93 @@
     }
 
     // =========================================================================
-    // LÓGICA DE RECORRIDO VIRTUAL CON VOZ (Text-to-Speech)
+    // LÓGICA DE RECORRIDO VIRTUAL CON VOZ (Text-to-Speech Natural)
     // =========================================================================
-    private async Task IniciarRecorridoVirtual()
+    private static string LimpiarDescripcionParaVoz(string? raw)
     {
-        if (puntosRuta.Count == 0) return;
+        if (string.IsNullOrWhiteSpace(raw)) return string.Empty;
+
+        var texto = raw.Trim();
+
+        // Quitar prefijos automáticos repetitivos como "Faro #2", "Faro 2:", "Punto #5 -", "Punto Inicial:"
+        texto = System.Text.RegularExpressions.Regex.Replace(
+            texto,
+            @"^(?:faro|punto(?:\s+inicial|\s+normal|\s+de\s+paso|\s+de\s+control)?)\s*(?:#|n[°ºo]\.?|numeral)?\s*\d*\s*[:\-–—\.]*\s*",
+            string.Empty,
+            System.Text.RegularExpressions.RegexOptions.IgnoreCase
+        ).Trim();
+
+        // Si tras limpiar no queda contenido real o era solo una etiqueta genérica, devolver vacío
+        if (string.IsNullOrWhiteSpace(texto))
+            return string.Empty;
+
+        if (texto.Equals("Punto normal", StringComparison.OrdinalIgnoreCase) ||
+            texto.Equals("Punto de paso", StringComparison.OrdinalIgnoreCase) ||
+            texto.Equals("Punto de control", StringComparison.OrdinalIgnoreCase) ||
+            texto.Equals("Sin descripción", StringComparison.OrdinalIgnoreCase) ||
+            texto.Equals("Sin descripcion", StringComparison.OrdinalIgnoreCase))
+        {
+            return string.Empty;
+        }
+
+        // Evitar que el sintetizador lea "#" como "numeral"
+        texto = System.Text.RegularExpressions.Regex.Replace(texto, @"#\s*(\d+)", "número $1");
+        texto = texto.Replace("#", " ").Trim();
+
+        return texto;
+    }
+
+    private static string GetEstadoNarrado(int estado)
+    {
+        return estado switch
+        {
+            2 => "sitio de interés",
+            3 => "bifurcación",
+            4 => "precaución, suelo flojo",
+            5 => "cuidado, punto de atención",
+            6 => "alerta de peligro",
+            8 => "acceso para vehículo",
+            9 => "refugio",
+            10 => "punto de comida o agua",
+            _ => string.Empty
+        };
+    }
+
+    private string ConstruirFraseNarracion(PuntoRutaDto pt, int idx)
+    {
+        int num = idx + 1;
+        string descLimpia = LimpiarDescripcionParaVoz(pt.Descripcion);
+        bool tieneDesc = !string.IsNullOrWhiteSpace(descLimpia);
+
+        if (pt.EsFinRuta)
+        {
+            return tieneDesc
+                ? $"Punto {num}, fin de la ruta. {descLimpia}."
+                : $"Punto {num}, fin de la ruta.";
+        }
+
+        if (pt.Estado != 1)
+        {
+            string estadoNarrado = GetEstadoNarrado(pt.Estado);
+            if (!string.IsNullOrWhiteSpace(estadoNarrado))
+            {
+                return tieneDesc
+                    ? $"Punto {num}, {estadoNarrado}. {descLimpia}."
+                    : $"Punto {num}, {estadoNarrado}.";
+            }
+        }
+
+        // Punto común y corriente: solo número de punto y, si el senderista dictó algo, su nota natural
+        return tieneDesc
+            ? $"Punto {num}. {descLimpia}."
+            : $"Punto {num}.";
+    }
+
+    private Task IniciarRecorridoVirtual()
+    {
+        if (puntosRuta.Count == 0) return Task.CompletedTask;
         isVirtualTourActive = true;
+        tourCts?.Cancel();
         tourCts = new System.Threading.CancellationTokenSource();
         var token = tourCts.Token;
 
@@ -1620,39 +1701,25 @@
                 if (token.IsCancellationRequested) break;
 
                 var idx = i;
+                string frase = string.Empty;
+
                 await InvokeAsync(async () =>
                 {
                     await SeleccionarPunto(idx);
                     StateHasChanged();
 
                     var pt = puntosRuta[idx];
-                    bool tieneDesc = !string.IsNullOrWhiteSpace(pt.Descripcion) &&
-                                     !pt.Descripcion.Trim().Equals("Punto normal", StringComparison.OrdinalIgnoreCase) &&
-                                     !pt.Descripcion.Trim().Equals("punto de paso", StringComparison.OrdinalIgnoreCase);
-
-                    string frase;
-                    if (pt.Estado == 1 && !pt.EsFinRuta)
-                    {
-                        // Si es punto normal y no hay descripción solo menciona el número de punto; si hay descripción la menciona
-                        frase = tieneDesc ? $"Punto {idx + 1}: {pt.Descripcion}." : $"Punto {idx + 1}.";
-                    }
-                    else if (pt.EsFinRuta)
-                    {
-                        frase = $"Punto {idx + 1}: Fin de ruta. {(tieneDesc ? pt.Descripcion : "")}";
-                    }
-                    else
-                    {
-                        // Para puntos especiales (sitio de interés, bifurcación, peligro, etc.), mencionar la alerta y la descripción
-                        string estadoNom = GetEstadoNombre(pt.Estado, pt.EsFinRuta);
-                        frase = tieneDesc ? $"Punto {idx + 1}, {estadoNom}: {pt.Descripcion}." : $"Punto {idx + 1}, {estadoNom}.";
-                    }
+                    frase = ConstruirFraseNarracion(pt, idx);
 
                     await JS.InvokeVoidAsync("LeafletInterop.speak", frase);
                 });
 
+                // Pausa proporcional a la longitud de la narración para no cortar frases largas ni alargar puntos breves
+                int delayMs = Math.Clamp(1800 + (frase.Length * 62), 2600, 9500);
+
                 try
                 {
-                    await Task.Delay(4000, token);
+                    await Task.Delay(delayMs, token);
                 }
                 catch (TaskCanceledException) { break; }
             }
@@ -1667,6 +1734,8 @@
                 });
             }
         }, token);
+
+        return Task.CompletedTask;
     }
 
     private async Task PausarRecorridoVirtual()
