@@ -2323,6 +2323,147 @@ body {
     color: #54665b;
 }
 
+/* Tarjeta App Admon dentro del Registro de Agrupación (Bloqueada en Paso 2 / Habilitada en Paso 3) */
+.agrup-admon-locked-card {
+    background: #f5f2ea !important;
+    border-style: dashed !important;
+    border-color: #cfc5b0 !important;
+}
+
+.agrup-admon-title-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    flex-wrap: wrap;
+}
+
+.agrup-lock-pill {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    font-size: 10px;
+    font-weight: 800;
+    text-transform: uppercase;
+    letter-spacing: 0.03em;
+    background: #e5dec9;
+    color: #5c4b2a;
+    border: 1px solid #cfc4a8;
+    border-radius: 999px;
+    padding: 2px 8px;
+}
+
+.agrup-admon-unlocked-card {
+    width: 100%;
+    margin-top: 8px;
+    background: linear-gradient(135deg, #f3ede0 0%, #ebe2ce 100%);
+    border: 1.5px solid #c9b997;
+    border-left: 5px solid #b38630;
+    border-radius: 11px;
+    padding: 14px 16px;
+    text-align: left;
+    box-shadow: 0 6px 16px rgba(26, 36, 48, 0.08);
+}
+
+.agrup-unlock-pill {
+    display: inline-block;
+    background: #166534;
+    color: #ffffff;
+    font-size: 10px;
+    font-weight: 800;
+    letter-spacing: 0.04em;
+    padding: 3px 9px;
+    border-radius: 999px;
+    margin-bottom: 6px;
+}
+
+.agrup-admon-unlocked-title {
+    margin: 0 0 5px 0;
+    font-family: var(--font-heading);
+    font-size: 14.5px;
+    font-weight: 800;
+    color: #14241c;
+}
+
+.agrup-admon-unlocked-text {
+    margin: 0 0 12px 0;
+    font-size: 12.4px;
+    line-height: 1.45;
+    color: #2f3e36;
+}
+
+.agrup-admon-btn-grid {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 10px;
+}
+
+.agrup-admon-btn {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    padding: 10px 13px;
+    border-radius: 9px;
+    border: none;
+    text-align: left;
+    transition: transform 0.14s ease, filter 0.14s ease, box-shadow 0.14s ease;
+}
+
+.agrup-admon-btn svg {
+    flex-shrink: 0;
+}
+
+.agrup-admon-btn-txt {
+    display: flex;
+    flex-direction: column;
+    min-width: 0;
+    line-height: 1.25;
+}
+
+.agrup-admon-btn-main {
+    font-size: 12.5px;
+    font-weight: 800;
+}
+
+.agrup-admon-btn-sub {
+    font-size: 10.5px;
+    opacity: 0.88;
+}
+
+.agrup-admon-btn.is-locked {
+    background: #e9e4d7;
+    color: #6b7280;
+    border: 1px dashed #c2b8a3;
+    cursor: not-allowed;
+    opacity: 0.82;
+}
+
+.agrup-admon-btn.btn-admon-win {
+    background: linear-gradient(135deg, #1d4ed8 0%, #1e40af 100%);
+    color: #ffffff;
+    cursor: pointer;
+    box-shadow: 0 3px 10px rgba(29, 78, 216, 0.28);
+}
+
+.agrup-admon-btn.btn-admon-tablet {
+    background: linear-gradient(135deg, #166534 0%, #14532d 100%);
+    color: #ffffff;
+    cursor: pointer;
+    box-shadow: 0 3px 10px rgba(22, 101, 52, 0.28);
+}
+
+.agrup-admon-btn.btn-admon-win:hover,
+.agrup-admon-btn.btn-admon-tablet:hover {
+    filter: brightness(1.08);
+    transform: translateY(-1px);
+}
+
+@media (max-width: 560px) {
+    .agrup-admon-btn-grid {
+        grid-template-columns: 1fr;
+    }
+}
+
 /* Pie del Modal */
 .agrup-modal-footer {
     padding: 13px 20px;

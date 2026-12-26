@@ -32,20 +32,22 @@
             </button>
         </header>
 
-        @if (pasoActual < 3)
-        {
-            <div class="agrup-stepper">
-                <div class="agrup-step @(pasoActual == 1 ? "active" : "completed")">
-                    <span class="agrup-step-num">@(pasoActual > 1 ? "✓" : "1")</span>
-                    <span class="agrup-step-label">Reglas y Términos</span>
-                </div>
-                <div class="agrup-step-connector @(pasoActual >= 2 ? "active" : "")"></div>
-                <div class="agrup-step @(pasoActual == 2 ? "active" : "")">
-                    <span class="agrup-step-num">2</span>
-                    <span class="agrup-step-label">Datos del Grupo</span>
-                </div>
+        <div class="agrup-stepper">
+            <div class="agrup-step @(pasoActual == 1 ? "active" : "completed")">
+                <span class="agrup-step-num">@(pasoActual > 1 ? "✓" : "1")</span>
+                <span class="agrup-step-label">Reglas y Términos</span>
             </div>
-        }
+            <div class="agrup-step-connector @(pasoActual >= 2 ? "active" : "")"></div>
+            <div class="agrup-step @(pasoActual == 2 ? "active" : (pasoActual > 2 ? "completed" : ""))">
+                <span class="agrup-step-num">@(pasoActual > 2 ? "✓" : "2")</span>
+                <span class="agrup-step-label">Datos del Grupo</span>
+            </div>
+            <div class="agrup-step-connector @(pasoActual >= 3 ? "active" : "")"></div>
+            <div class="agrup-step @(pasoActual == 3 ? "active" : "")">
+                <span class="agrup-step-num">3</span>
+                <span class="agrup-step-label">Descargar App</span>
+            </div>
+        </div>
 
         <!-- =========================================================================
              CUERPO DEL MODAL
@@ -306,11 +308,56 @@
                         </div>
                     </div>
                 </section>
+
+                <!-- BLOQUE 3: APP DE ADMINISTRACIÓN (BLOQUEADA HASTA COMPLETAR EL REGISTRO) -->
+                <section class="agrup-form-card agrup-admon-locked-card" aria-label="Descarga de aplicación de administración">
+                    <div class="agrup-form-card-header">
+                        <span class="agrup-form-badge">3</span>
+                        <div style="flex: 1; min-width: 0;">
+                            <div class="agrup-admon-title-row">
+                                <h5 class="agrup-form-card-title">App de Administración · Prueba Gratuita (3 meses)</h5>
+                                <span class="agrup-lock-pill">🔒 Se habilita al registrar</span>
+                            </div>
+                            <p class="agrup-form-card-hint">
+                                Al completar y enviar el registro de tu agrupación se habilitarán los botones para descargar <strong>Tekins Admon</strong> (diseñada para <strong>Windows PC</strong> o <strong>Tablet Android 7&quot;+</strong>, no para teléfonos).
+                            </p>
+                        </div>
+                    </div>
+
+                    <div class="agrup-admon-btn-grid">
+                        <button type="button"
+                                class="agrup-admon-btn is-locked"
+                                disabled
+                                title="Completa el registro de tu agrupación para habilitar la descarga para Windows">
+                            <svg width="20" height="20" fill="currentColor" viewBox="0 0 16 16" aria-hidden="true">
+                                <path d="M6.555 1.375 0 2.237v5.45h6.555V1.375zM0 13.795l6.555.933V8.313H0v5.482zm7.278-5.4.026 6.378L16 16V8.395H7.278zM16 0 7.33 1.244v6.414H16V0z"/>
+                            </svg>
+                            <div class="agrup-admon-btn-txt">
+                                <span class="agrup-admon-btn-main">🔒 Descargar Windows (.exe)</span>
+                                <span class="agrup-admon-btn-sub">Completa el registro para habilitar</span>
+                            </div>
+                        </button>
+
+                        <button type="button"
+                                class="agrup-admon-btn is-locked"
+                                disabled
+                                title="Completa el registro de tu agrupación para habilitar la descarga para Tablet Android">
+                            <svg width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" viewBox="0 0 24 24" aria-hidden="true">
+                                <rect x="4" y="2" width="16" height="20" rx="2" ry="2" />
+                                <line x1="12" y1="18" x2="12.01" y2="18" />
+                            </svg>
+                            <div class="agrup-admon-btn-txt">
+                                <span class="agrup-admon-btn-main">🔒 Descargar Tablet Android (APK)</span>
+                                <span class="agrup-admon-btn-sub">Solo Tablet 7&quot;+ · Se habilita al registrar</span>
+                            </div>
+                        </button>
+                    </div>
+                </section>
             }
             else if (pasoActual == 3 && registroExitoso != null)
             {
                 <!-- ===============================================================
-                     PASO 3: CONFIRMACIÓN DE REGISTRO EXITOSO
+                     PASO 3: CONFIRMACIÓN DE REGISTRO EXITOSO + DESCARGA HABILITADA
                      =============================================================== -->
                 <div class="agrup-success-state">
                     <div class="agrup-success-badge">🎉</div>
@@ -330,24 +377,42 @@
                         </div>
                     </div>
 
-                    <!-- Invitación a descargar Tekins Admon (Prueba 3 meses) -->
-                    <div style="margin-top: 14px; background: #ebe4d4; border: 1.5px solid #c8beaa; border-left: 4px solid #b38630; border-radius: 10px; padding: 12px 14px; text-align: left;">
-                        <div style="font-size: 12px; font-weight: 800; color: #14171a; margin-bottom: 4px;">
-                            💻 Descarga Tekins Admon · Versión de Prueba Gratuita (3 meses)
+                    <!-- Invitación destacada a descargar Tekins Admon (Botones habilitados) -->
+                    <div class="agrup-admon-unlocked-card">
+                        <div class="agrup-admon-unlocked-top">
+                            <span class="agrup-unlock-pill">✅ DESCARGA HABILITADA · PRUEBA GRATUITA 3 MESES</span>
+                            <h5 class="agrup-admon-unlocked-title">💻 ¡Ahora descarga Tekins Admon para administrar tu agrupación!</h5>
+                            <p class="agrup-admon-unlocked-text">
+                                Usa tu código <strong>@registroExitoso.IdAgrupacion</strong> y tu usuario autorizado para administrar tus senderistas, rutas y convocatorias con <strong>base de datos limpia</strong>. <strong>Diseñada para Windows PC o Tablet Android (7&quot;+)</strong> — no compatible con teléfonos.
+                            </p>
                         </div>
-                        <p style="margin: 0 0 10px; font-size: 12px; color: #334155; line-height: 1.4;">
-                            Administra a tus senderistas, rutas y convocatorias con <strong>base de datos limpia</strong> usando tu usuario autorizado. <strong>Diseñada para Windows PC o Tablet Android (7&quot;+)</strong> — no compatible con teléfonos.
-                        </p>
-                        <div style="display: flex; gap: 8px; flex-wrap: wrap;">
+
+                        <div class="agrup-admon-btn-grid">
                             <button type="button"
-                                    style="background: #1d4ed8; color: #ffffff; border: none; border-radius: 7px; padding: 8px 12px; font-size: 12px; font-weight: 700; cursor: pointer;"
-                                    @onclick='() => plataformaAdmonModal = "WINDOWS"'>
-                                ⬇️ Descargar Windows (.exe)
+                                    class="agrup-admon-btn btn-admon-win"
+                                    @onclick='() => plataformaAdmonModal = "WINDOWS"'
+                                    title="Descargar Tekins Admon de prueba para Windows (90 días)">
+                                <svg width="20" height="20" fill="currentColor" viewBox="0 0 16 16" aria-hidden="true">
+                                    <path d="M6.555 1.375 0 2.237v5.45h6.555V1.375zM0 13.795l6.555.933V8.313H0v5.482zm7.278-5.4.026 6.378L16 16V8.395H7.278zM16 0 7.33 1.244v6.414H16V0z"/>
+                                </svg>
+                                <div class="agrup-admon-btn-txt">
+                                    <span class="agrup-admon-btn-main">⬇️ Descargar Windows (.exe)</span>
+                                    <span class="agrup-admon-btn-sub">Windows 10/11 · Prueba 90 días</span>
+                                </div>
                             </button>
+
                             <button type="button"
-                                    style="background: #166534; color: #ffffff; border: none; border-radius: 7px; padding: 8px 12px; font-size: 12px; font-weight: 700; cursor: pointer;"
-                                    @onclick='() => plataformaAdmonModal = "ANDROID_TABLET"'>
-                                ⬇️ Descargar Tablet Android (APK)
+                                    class="agrup-admon-btn btn-admon-tablet"
+                                    @onclick='() => plataformaAdmonModal = "ANDROID_TABLET"'
+                                    title="Descargar Tekins Admon de prueba solo para Tablet Android (90 días)">
+                                <svg width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" viewBox="0 0 24 24" aria-hidden="true">
+                                    <rect x="4" y="2" width="16" height="20" rx="2" ry="2" />
+                                    <line x1="12" y1="18" x2="12.01" y2="18" />
+                                </svg>
+                                <div class="agrup-admon-btn-txt">
+                                    <span class="agrup-admon-btn-main">⬇️ Descargar Tablet Android (APK)</span>
+                                    <span class="agrup-admon-btn-sub">Solo Tablet 7&quot;+ · Prueba 90 días</span>
+                                </div>
                             </button>
                         </div>
                     </div>
