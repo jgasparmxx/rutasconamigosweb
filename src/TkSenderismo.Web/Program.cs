@@ -68,6 +68,32 @@ app.UseAntiforgery();
 app.MapStaticAssets();
 
 // =========================================================================
+// DESCARGA DIRECTA DE INSTALADORES DE PRUEBA (TEKINS ADMON · 90 DÍAS)
+// En producción redirige a GitHub Releases (CDN rápido sin saturar Render).
+// =========================================================================
+app.MapGet("/downloads/TekinsAdmon-Prueba-Windows-Setup.exe", (IWebHostEnvironment env, IConfiguration config) =>
+{
+    var filePath = Path.Combine(env.WebRootPath, "downloads", "TekinsAdmon-Prueba-Windows-Setup.exe");
+    if (env.IsDevelopment() && File.Exists(filePath))
+        return Results.File(filePath, "application/octet-stream", "TekinsAdmon-Prueba-Windows-Setup.exe", enableRangeProcessing: true);
+
+    var releaseUrl = config["Downloads:WindowsAdmonPruebaUrl"]
+        ?? "https://github.com/jgasparmxx/rutasconamigosweb/releases/download/admon-prueba-v1/TekinsAdmon-Prueba-Windows-Setup.exe";
+    return Results.Redirect(releaseUrl, permanent: false);
+});
+
+app.MapGet("/downloads/TekinsAdmon-Prueba-Android-Tablet.apk", (IWebHostEnvironment env, IConfiguration config) =>
+{
+    var filePath = Path.Combine(env.WebRootPath, "downloads", "TekinsAdmon-Prueba-Android-Tablet.apk");
+    if (env.IsDevelopment() && File.Exists(filePath))
+        return Results.File(filePath, "application/vnd.android.package-archive", "TekinsAdmon-Prueba-Android-Tablet.apk", enableRangeProcessing: true);
+
+    var releaseUrl = config["Downloads:AndroidTabletAdmonPruebaUrl"]
+        ?? "https://github.com/jgasparmxx/rutasconamigosweb/releases/download/admon-prueba-v1/TekinsAdmon-Prueba-Android-Tablet.apk";
+    return Results.Redirect(releaseUrl, permanent: false);
+});
+
+// =========================================================================
 // ENDPOINTS BFF (Backend For Frontend - Cero Secretos en el Cliente)
 // =========================================================================
 

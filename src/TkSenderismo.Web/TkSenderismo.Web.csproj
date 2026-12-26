@@ -16,4 +16,9 @@
     <ProjectReference Include="..\TkSenderismo.Shared\TkSenderismo.Shared.csproj" />
   </ItemGroup>
 
+  <!-- Los instaladores pesados de Tekins Admon se alojan en GitHub Releases; evitar comprimirlos en MapStaticAssets -->
+  <ItemGroup>
+    <Content Remove="wwwroot\downloads\**" />
+  </ItemGroup>
+
 </Project>

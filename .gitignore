@@ -21,6 +21,9 @@ urltemporal.txt
 logs/
 *.log
 
+## Instaladores pesados (se distribuyen vía GitHub Releases)
+src/TkSenderismo.Web/wwwroot/downloads/
+
 ## OS
 Thumbs.db
 .DS_Store

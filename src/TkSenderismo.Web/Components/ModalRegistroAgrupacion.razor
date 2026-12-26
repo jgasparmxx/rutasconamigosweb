@@ -329,10 +329,38 @@
                             <div class="agrup-success-rep">Representante: <strong>@repNombre</strong> (@repEmail.Trim().ToLowerInvariant())</div>
                         </div>
                     </div>
+
+                    <!-- Invitación a descargar Tekins Admon (Prueba 3 meses) -->
+                    <div style="margin-top: 14px; background: #ebe4d4; border: 1.5px solid #c8beaa; border-left: 4px solid #b38630; border-radius: 10px; padding: 12px 14px; text-align: left;">
+                        <div style="font-size: 12px; font-weight: 800; color: #14171a; margin-bottom: 4px;">
+                            💻 Descarga Tekins Admon · Versión de Prueba Gratuita (3 meses)
+                        </div>
+                        <p style="margin: 0 0 10px; font-size: 12px; color: #334155; line-height: 1.4;">
+                            Administra a tus senderistas, rutas y convocatorias con <strong>base de datos limpia</strong> usando tu usuario autorizado. <strong>Diseñada para Windows PC o Tablet Android (7&quot;+)</strong> — no compatible con teléfonos.
+                        </p>
+                        <div style="display: flex; gap: 8px; flex-wrap: wrap;">
+                            <button type="button"
+                                    style="background: #1d4ed8; color: #ffffff; border: none; border-radius: 7px; padding: 8px 12px; font-size: 12px; font-weight: 700; cursor: pointer;"
+                                    @onclick='() => plataformaAdmonModal = "WINDOWS"'>
+                                ⬇️ Descargar Windows (.exe)
+                            </button>
+                            <button type="button"
+                                    style="background: #166534; color: #ffffff; border: none; border-radius: 7px; padding: 8px 12px; font-size: 12px; font-weight: 700; cursor: pointer;"
+                                    @onclick='() => plataformaAdmonModal = "ANDROID_TABLET"'>
+                                ⬇️ Descargar Tablet Android (APK)
+                            </button>
+                        </div>
+                    </div>
                 </div>
             }
 
         </div>
+
+        @if (!string.IsNullOrEmpty(plataformaAdmonModal))
+        {
+            <ModalDescargaAdmonPrueba Plataforma="@plataformaAdmonModal"
+                                      OnClose="() => plataformaAdmonModal = null" />
+        }
 
         <!-- =========================================================================
              PIE DEL MODAL (BOTONES DE ACCIÓN POR PASO)
@@ -412,6 +440,7 @@
     private bool isSubmitting = false;
     private string? errorFormulario;
     private RegistroAgrupacionResponse? registroExitoso;
+    private string? plataformaAdmonModal;
 
     private void IrAPasoDatos()
     {

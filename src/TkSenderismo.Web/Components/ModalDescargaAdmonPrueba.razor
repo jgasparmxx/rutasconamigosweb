@@ -1,0 +1,459 @@
+@namespace TkSenderismo.Web.Components
+@inject IJSRuntime JS
+
+<div class="admon-modal-backdrop" @onclick="Cerrar">
+    <div class="admon-modal-dialog" @onclick:stopPropagation="true" role="dialog" aria-modal="true" aria-labelledby="admonModalTitle">
+
+        <!-- CABECERA -->
+        <header class="admon-modal-header">
+            <div class="admon-header-brand">
+                <div class="admon-header-icon @(EsWindows ? "icon-win" : "icon-tablet")" aria-hidden="true">
+                    @if (EsWindows)
+                    {
+                        <svg width="22" height="22" fill="currentColor" viewBox="0 0 16 16">
+                            <path d="M6.555 1.375 0 2.237v5.45h6.555V1.375zM0 13.795l6.555.933V8.313H0v5.482zm7.278-5.4.026 6.378L16 16V8.395H7.278zM16 0 7.33 1.244v6.414H16V0z"/>
+                        </svg>
+                    }
+                    else
+                    {
+                        <svg width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" viewBox="0 0 24 24">
+                            <rect x="4" y="2" width="16" height="20" rx="2" ry="2" />
+                            <line x1="12" y1="18" x2="12.01" y2="18" />
+                        </svg>
+                    }
+                </div>
+                <div>
+                    <span class="admon-eyebrow">⏱️ VERSIÓN DE PRUEBA GRATUITA · 3 MESES (90 DÍAS)</span>
+                    <h3 id="admonModalTitle" class="admon-modal-title">
+                        @(EsWindows ? "Tekins Admon para Windows (Prueba)" : "Tekins Admon para Tablet Android (Prueba)")
+                    </h3>
+                </div>
+            </div>
+
+            <button type="button" class="admon-close-btn" @onclick="Cerrar" title="Cerrar" aria-label="Cerrar">✕</button>
+        </header>
+
+        <!-- CUERPO -->
+        <div class="admon-modal-body">
+
+            <!-- Aviso claro de versión de prueba + BD limpia -->
+            <div class="admon-trial-banner">
+                <span class="admon-trial-badge">PRUEBA 90 DÍAS</span>
+                <p class="admon-trial-text">
+                    Esta es una <strong>versión de prueba gratuita con vigencia de 3 meses (90 días)</strong> a partir de su instalación. Incluye <strong>base de datos limpia</strong> para que inicies sesión con el usuario autorizado de tu agrupación y pruebes la administración de senderistas, rutas, convocatorias y estadísticas.
+                </p>
+            </div>
+
+            <!-- Aviso obligatorio de diseño exclusivo para Tablet / Windows -->
+            <div class="admon-tablet-notice @(EsAndroidTablet && esTelefonoDetectado ? "is-blocked" : "")" role="alert">
+                <span class="admon-tablet-ico" aria-hidden="true">@(EsAndroidTablet && esTelefonoDetectado ? "⛔" : "📱")</span>
+                <div>
+                    @if (EsAndroidTablet && esTelefonoDetectado)
+                    {
+                        <strong>Descarga bloqueada en teléfono celular:</strong>
+                        <span>
+                            Detectamos que estás navegando desde un <strong>teléfono</strong> (pantalla menor a 600dp). <strong>Tekins Admon</strong> está diseñada exclusivamente para <strong>Tablet Android (7&quot; o superior)</strong> o <strong>Windows PC</strong> y bloquea automáticamente su ejecución en teléfonos. Abre esta página desde tu tablet o computadora para descargarla.
+                        </span>
+                    }
+                    else
+                    {
+                        <strong>Diseñada exclusivamente para Tablet Android (7&quot;+) o Windows PC:</strong>
+                        <span>
+                            La app de administración <strong>no es compatible con teléfonos celulares</strong>. Si se intenta instalar y abrir en un teléfono, la aplicación detendrá su ejecución automáticamente.
+                        </span>
+                    }
+                </div>
+            </div>
+
+            <!-- Pasos de instalación -->
+            <div class="admon-steps-box">
+                @if (EsWindows)
+                {
+                    <div class="admon-step-line"><span class="admon-num">1</span> Descarga el instalador <code>TekinsAdmon-Prueba-Windows-Setup.exe</code> (Windows 10 / 11 de 64 bits).</div>
+                    <div class="admon-step-line"><span class="admon-num">2</span> Ejecútalo y sigue el asistente; si Windows SmartScreen pide confirmación, elige <em>"Más información &rarr; Ejecutar de todas formas"</em>.</div>
+                    <div class="admon-step-line"><span class="admon-num">3</span> Al abrirla, ingresa el código de tu agrupación y tu usuario autorizado para comenzar tus <strong>3 meses de prueba</strong>.</div>
+                }
+                else
+                {
+                    <div class="admon-step-line"><span class="admon-num">1</span> Desde tu <strong>Tablet Android (7&quot; o superior)</strong>, descarga <code>TekinsAdmon-Prueba-Android-Tablet.apk</code>.</div>
+                    <div class="admon-step-line"><span class="admon-num">2</span> Abre el archivo en tu tablet y permite <em>"Instalar aplicaciones desconocidas"</em> cuando Android lo solicite.</div>
+                    <div class="admon-step-line"><span class="admon-num">3</span> Inicia sesión con tu usuario autorizado para disfrutar de los <strong>90 días de prueba</strong>.</div>
+                }
+            </div>
+
+            <!-- Cambio rápido de plataforma -->
+            <div class="admon-switch-row">
+                <span>¿Prefieres la otra plataforma?</span>
+                @if (EsWindows)
+                {
+                    <button type="button" class="admon-switch-btn" @onclick='() => CambiarPlataforma("ANDROID_TABLET")'>
+                        Ver versión Tablet Android (APK) &rarr;
+                    </button>
+                }
+                else
+                {
+                    <button type="button" class="admon-switch-btn" @onclick='() => CambiarPlataforma("WINDOWS")'>
+                        Ver versión Windows (.exe) &rarr;
+                    </button>
+                }
+            </div>
+
+        </div>
+
+        <!-- PIE CON BOTÓN DE DESCARGA -->
+        <footer class="admon-modal-footer">
+            <button type="button" class="admon-btn-cancel" @onclick="Cerrar">Cerrar</button>
+
+            @if (EsWindows)
+            {
+                <a href="/downloads/TekinsAdmon-Prueba-Windows-Setup.exe"
+                   download="TekinsAdmon-Prueba-Windows-Setup.exe"
+                   class="admon-btn-cta cta-win"
+                   @onclick="Cerrar">
+                    <span>⬇️</span>
+                    <span>Descargar Prueba Windows (.exe)</span>
+                </a>
+            }
+            else if (esTelefonoDetectado)
+            {
+                <button type="button" class="admon-btn-cta cta-disabled" disabled title="Disponible únicamente en Tablet Android (7 pulgadas o superior)">
+                    <span>⛔</span>
+                    <span>No disponible en teléfono (Solo Tablet)</span>
+                </button>
+            }
+            else
+            {
+                <a href="/downloads/TekinsAdmon-Prueba-Android-Tablet.apk"
+                   download="TekinsAdmon-Prueba-Android-Tablet.apk"
+                   class="admon-btn-cta cta-tablet"
+                   @onclick="Cerrar">
+                    <span>⬇️</span>
+                    <span>Descargar Prueba Tablet Android (APK)</span>
+                </a>
+            }
+        </footer>
+
+    </div>
+</div>
+
+<style>
+    .admon-modal-backdrop {
+        position: fixed;
+        inset: 0;
+        background: rgba(15, 23, 34, 0.80);
+        backdrop-filter: blur(6px);
+        z-index: 10080;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        padding: 14px;
+    }
+
+    .admon-modal-dialog {
+        width: 100%;
+        max-width: 580px;
+        max-height: 92vh;
+        background: #f8f6f0;
+        color: #1a2430;
+        border-radius: 14px;
+        border: 1.5px solid #d5cbb8;
+        box-shadow: 0 24px 56px rgba(0, 0, 0, 0.48);
+        display: flex;
+        flex-direction: column;
+        overflow: hidden;
+    }
+
+    .admon-modal-header {
+        background: linear-gradient(135deg, #1f2a37 0%, #2d3a4b 100%);
+        color: #f2f6fa;
+        padding: 14px 18px;
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 10px;
+    }
+
+    .admon-header-brand {
+        display: flex;
+        align-items: center;
+        gap: 12px;
+        min-width: 0;
+    }
+
+    .admon-header-icon {
+        width: 42px;
+        height: 42px;
+        border-radius: 10px;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        flex-shrink: 0;
+        border: 1px solid rgba(255, 255, 255, 0.22);
+    }
+
+    .admon-header-icon.icon-win {
+        background: #2563eb;
+        color: #ffffff;
+    }
+
+    .admon-header-icon.icon-tablet {
+        background: #166534;
+        color: #dcfce7;
+    }
+
+    .admon-eyebrow {
+        display: inline-block;
+        font-size: 10px;
+        font-weight: 800;
+        letter-spacing: 0.4px;
+        color: #14171a;
+        background: #cda049;
+        padding: 2px 7px;
+        border-radius: 999px;
+        margin-bottom: 3px;
+    }
+
+    .admon-modal-title {
+        margin: 0;
+        font-size: 16px;
+        font-weight: 800;
+        color: #ffffff;
+        line-height: 1.2;
+    }
+
+    .admon-close-btn {
+        background: rgba(255, 255, 255, 0.14);
+        border: 1px solid rgba(255, 255, 255, 0.25);
+        color: #ffffff;
+        width: 32px;
+        height: 32px;
+        border-radius: 8px;
+        cursor: pointer;
+        font-weight: 700;
+        flex-shrink: 0;
+    }
+
+    .admon-close-btn:hover {
+        background: rgba(255, 255, 255, 0.25);
+    }
+
+    .admon-modal-body {
+        padding: 16px 18px;
+        overflow-y: auto;
+        display: flex;
+        flex-direction: column;
+        gap: 12px;
+    }
+
+    .admon-trial-banner {
+        background: #ebe4d4;
+        border: 1px solid #c8beaa;
+        border-left: 4px solid #b38630;
+        border-radius: 9px;
+        padding: 10px 12px;
+    }
+
+    .admon-trial-badge {
+        display: inline-block;
+        background: #cda049;
+        color: #14171a;
+        font-size: 10px;
+        font-weight: 800;
+        padding: 2px 7px;
+        border-radius: 4px;
+        margin-bottom: 5px;
+    }
+
+    .admon-trial-text {
+        margin: 0;
+        font-size: 13px;
+        line-height: 1.45;
+        color: #1e293b;
+    }
+
+    .admon-tablet-notice {
+        display: flex;
+        align-items: flex-start;
+        gap: 10px;
+        background: #fef3c7;
+        border: 1.5px solid #d97706;
+        border-radius: 9px;
+        padding: 10px 12px;
+        font-size: 12.5px;
+        line-height: 1.45;
+        color: #78350f;
+    }
+
+    .admon-tablet-notice.is-blocked {
+        background: #fee2e2;
+        border-color: #dc2626;
+        color: #7f1d1d;
+    }
+
+    .admon-tablet-ico {
+        font-size: 18px;
+        line-height: 1.1;
+        flex-shrink: 0;
+    }
+
+    .admon-steps-box {
+        background: #ffffff;
+        border: 1px solid #d7d2c6;
+        border-radius: 9px;
+        padding: 11px 13px;
+        display: flex;
+        flex-direction: column;
+        gap: 8px;
+    }
+
+    .admon-step-line {
+        display: flex;
+        align-items: flex-start;
+        gap: 8px;
+        font-size: 12.5px;
+        line-height: 1.4;
+        color: #24303e;
+    }
+
+    .admon-num {
+        width: 20px;
+        height: 20px;
+        border-radius: 999px;
+        background: #1f2a37;
+        color: #ffffff;
+        font-size: 11px;
+        font-weight: 800;
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        flex-shrink: 0;
+        margin-top: 1px;
+    }
+
+    .admon-switch-row {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 8px;
+        font-size: 12px;
+        color: #475569;
+        padding-top: 2px;
+    }
+
+    .admon-switch-btn {
+        background: transparent;
+        border: none;
+        color: #1d4ed8;
+        font-weight: 700;
+        font-size: 12px;
+        cursor: pointer;
+        padding: 0;
+        text-decoration: underline;
+    }
+
+    .admon-modal-footer {
+        padding: 12px 18px;
+        background: #efebe0;
+        border-top: 1px solid #d7d0c0;
+        display: flex;
+        align-items: center;
+        justify-content: flex-end;
+        gap: 10px;
+        flex-wrap: wrap;
+    }
+
+    .admon-btn-cancel {
+        background: #ffffff;
+        border: 1px solid #cbd5e1;
+        color: #334155;
+        padding: 8px 14px;
+        border-radius: 8px;
+        font-weight: 600;
+        font-size: 13px;
+        cursor: pointer;
+    }
+
+    .admon-btn-cta {
+        display: inline-flex;
+        align-items: center;
+        gap: 7px;
+        padding: 9px 16px;
+        border-radius: 8px;
+        font-weight: 800;
+        font-size: 13px;
+        text-decoration: none;
+        border: none;
+        cursor: pointer;
+    }
+
+    .admon-btn-cta.cta-win {
+        background: #1d4ed8;
+        color: #ffffff !important;
+    }
+
+    .admon-btn-cta.cta-win:hover {
+        background: #1e40af;
+    }
+
+    .admon-btn-cta.cta-tablet {
+        background: #166534;
+        color: #ffffff !important;
+    }
+
+    .admon-btn-cta.cta-tablet:hover {
+        background: #14532d;
+    }
+
+    .admon-btn-cta.cta-disabled {
+        background: #94a3b8;
+        color: #f8fafc;
+        cursor: not-allowed;
+        opacity: 0.9;
+    }
+</style>
+
+@code {
+    [Parameter] public string Plataforma { get; set; } = "WINDOWS";
+    [Parameter] public EventCallback OnClose { get; set; }
+
+    private string plataformaActiva = "WINDOWS";
+    private bool esTelefonoDetectado = false;
+
+    private bool EsWindows => string.Equals(plataformaActiva, "WINDOWS", StringComparison.OrdinalIgnoreCase);
+    private bool EsAndroidTablet => !EsWindows;
+
+    protected override void OnParametersSet()
+    {
+        plataformaActiva = string.IsNullOrWhiteSpace(Plataforma) ? "WINDOWS" : Plataforma;
+    }
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (firstRender)
+        {
+            try
+            {
+                // Detecta teléfonos por dimensión mínima de pantalla (< 600px CSS) o User-Agent de teléfono móvil
+                esTelefonoDetectado = await JS.InvokeAsync<bool>(
+                    "eval",
+                    "(function(){ var ua = navigator.userAgent || ''; var isPhoneUa = /Android.*Mobile|iPhone|iPod|Windows Phone|BlackBerry/i.test(ua); var minDim = Math.min(window.screen.width || 9999, window.screen.height || 9999); var isTouch = ('ontouchstart' in window) || (navigator.maxTouchPoints > 0); return isPhoneUa || (isTouch && minDim < 600); })()"
+                );
+                StateHasChanged();
+            }
+            catch
+            {
+                esTelefonoDetectado = false;
+            }
+        }
+    }
+
+    private void CambiarPlataforma(string nueva)
+    {
+        plataformaActiva = nueva;
+    }
+
+    private async Task Cerrar()
+    {
+        await OnClose.InvokeAsync();
+    }
+}
