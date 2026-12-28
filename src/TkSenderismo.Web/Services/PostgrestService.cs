@@ -445,12 +445,19 @@ public class PostgrestService
         try
         {
             var encodedId = Uri.EscapeDataString(idAgrupacion.Trim());
-            var response = await _httpClient.GetAsync($"senderistas?id_agrupacion=eq.{encodedId}&select=email,nombre,telefono,rol,tipo_sangre,nivel_senderista&order=nombre.asc");
+            var response = await _httpClient.GetAsync($"senderistas?id_agrupacion=eq.{encodedId}&select=nombre,rol,nivel_senderista&order=nombre.asc");
             if (!response.IsSuccessStatusCode)
                 return new();
 
             var json = await response.Content.ReadAsStringAsync();
-            return JsonSerializer.Deserialize<List<SenderistaDto>>(json) ?? new();
+            var miembros = JsonSerializer.Deserialize<List<SenderistaDto>>(json) ?? new();
+            return miembros
+                .Where(m =>
+                {
+                    var rol = m.Rol?.Trim().ToUpperInvariant();
+                    return rol is "S" or "G";
+                })
+                .ToList();
         }
         catch (Exception ex)
         {

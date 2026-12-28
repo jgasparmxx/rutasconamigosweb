@@ -255,8 +255,6 @@ else
                                             <tr>
                                                 <th>Nombre</th>
                                                 <th>Rol en el Club</th>
-                                                <th>Teléfono</th>
-                                                <th>Tipo Sangre</th>
                                                 <th>Nivel</th>
                                             </tr>
                                         </thead>
@@ -264,16 +262,15 @@ else
                                             @for (int i = 0; i < miembros.Count; i++)
                                             {
                                                 var m = miembros[i];
+                                                var rolNormalizado = m.Rol?.Trim().ToUpperInvariant();
                                                 var rowClass = (i % 2 == 0) ? "row-even" : "row-odd";
                                                 <tr class="@rowClass">
                                                     <td style="font-weight: 500; color: #f0f4f1;">@m.Nombre</td>
                                                     <td>
-                                                        <span class="badge @(m.Rol switch { "O" => "bg-warning text-dark", "A" => "bg-primary", "G" => "bg-success", _ => "bg-secondary" }) font-monospace" style="font-size: 10px;">
-                                                            @(m.Rol switch { "O" => "Dueño (Owner)", "A" => "Administrador", "G" => "Guía", _ => "Senderista" })
+                                                        <span class="badge @(rolNormalizado == "G" ? "bg-success" : "bg-secondary") font-monospace" style="font-size: 10px;">
+                                                            @(rolNormalizado == "G" ? "Guía" : "Senderista")
                                                         </span>
                                                     </td>
-                                                    <td class="font-monospace text-secondary" style="font-size: 11.5px;">@m.Telefono</td>
-                                                    <td><span class="mono-tag">@(m.TipoSangre ?? "N/D")</span></td>
                                                     <td class="text-secondary small">@(m.NivelSenderista ?? "Intermedio")</td>
                                                 </tr>
                                             }
@@ -647,13 +644,16 @@ else
                 miAgrupacion = grupos.FirstOrDefault(g => g.IdAgrupacion == user.IdAgrupacion);
             }
 
-            // Miembros del Club
+            // Miembros del Club (solo roles S y G)
             if (!string.IsNullOrEmpty(user.IdAgrupacion))
             {
                 var respMiembros = await Http.GetAsync($"/api/protected/miembros?idAgrupacion={Uri.EscapeDataString(user.IdAgrupacion)}");
                 if (respMiembros.IsSuccessStatusCode)
                 {
-                    miembros = await respMiembros.Content.ReadFromJsonAsync<List<SenderistaDto>>() ?? new();
+                    var listaMiembros = await respMiembros.Content.ReadFromJsonAsync<List<SenderistaDto>>() ?? new();
+                    miembros = listaMiembros
+                        .Where(m => m.Rol?.Trim().ToUpperInvariant() is "S" or "G")
+                        .ToList();
                 }
             }
         }
